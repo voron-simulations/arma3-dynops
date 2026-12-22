@@ -10,3 +10,5 @@ Mission generation framework for ArmA 3. Aims to provide a set of scripts/module
 - **Population** - budget-driven allocation of AI groups over faction-owned locations, computed in the extension and spawned from SQF. See [`docs/population.md`](docs/population.md).
 
 Design decisions are recorded in [`adr/`](adr/).
+
+Benchmarks are in [`benches/`](benches/), are recorded in [rafn](https://github.com/voron-software/rafn) on every push to `main`, and run on pull requests labelled `benchmarks`.
