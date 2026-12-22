@@ -1,0 +1,63 @@
+name: Benchmarks
+
+# Every push to main records a snapshot, so a pull request has a base to
+# compare against and `rafn bisect` has one per merged commit. Pull requests
+# opt in with the `benchmarks` label.
+on:
+  push:
+    branches: ["main"]
+    paths-ignore: ["**/*.md", "docs/**", "adr/**", "addons/**"]
+  pull_request:
+    branches: ["main"]
+    types: [opened, synchronize, reopened, labeled]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  bench:
+    name: Bench
+    # On a labelled pull request, adding some other label must not start
+    # another run.
+    if: >-
+      github.event_name != 'pull_request' ||
+      (contains(github.event.pull_request.labels.*.name, 'benchmarks') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'benchmarks'))
+    # On the job, not the workflow: a skipped run must not cancel a running one.
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    # voron-software's gcp-* runners serve only that organisation.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # rafn authenticates with the workflow's OIDC token; no secret exists.
+      id-token: write
+    steps:
+      # The PR head, not GitHub's merge commit: rafn records the checked-out
+      # SHA and compares the head with the base.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+
+      # Without target/: restored Criterion results would be read as this run's.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          add-job-id-key: false
+          cache-targets: false
+
+      # Benchmarks and pushes; on a pull request also compares with the base.
+      # Regressions only warn: shared runners are noisy, and a base never
+      # benchmarked must not turn the pull request red. `--bench *` selects
+      # only the Criterion targets; the action passes `*` to cargo literally.
+      - name: Benchmark
+        uses: voron-software/rafn@320b2c8d71eda8346fba2ab3dfaf1168fc7319eb # v0.2.0
+        with:
+          # A SHA pin names no release, so the CLI version is given here.
+          version: "0.2.0"
+          api-url: ${{ vars.RAFN_API_URL }}
+          args: --bench *
