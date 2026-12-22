@@ -1,8 +1,10 @@
-use criterion::{Criterion, criterion_group, criterion_main};
+use criterion::measurement::WallTime;
+use criterion::{BenchmarkGroup, Criterion, criterion_group, criterion_main};
 use dynops::geometry::{convex_hull, min_area_obb};
 use dynops::locations::{DetectParams, detect};
 use nalgebra::Vector2;
 use std::hint::black_box;
+use std::time::Duration;
 
 const STRATIS: &str = include_str!("../data/objects.Stratis.txt");
 const MALDEN: &str = include_str!("../data/objects.Malden.txt");
@@ -19,6 +21,17 @@ fn parse(data: &str) -> Vec<Vector2<f64>> {
         .collect()
 }
 
+/// Criterion's defaults cost well over 10 s per benchmark whatever the sample
+/// size, which would push a full `cargo bench` past its 5 minute budget. Applies
+/// to every later benchmark in `group`, so call it after the ones whose recorded
+/// history was measured with the defaults.
+fn shorten(group: &mut BenchmarkGroup<'_, WallTime>) {
+    group
+        .warm_up_time(Duration::from_millis(500))
+        .measurement_time(Duration::from_secs(1))
+        .nresamples(10_000);
+}
+
 fn bench_detect(c: &mut Criterion) {
     let mut group = c.benchmark_group("detect");
     let params = DetectParams::default();
@@ -33,28 +46,25 @@ fn bench_detect(c: &mut Criterion) {
         b.iter(|| detect(black_box(&malden), &params))
     });
 
-    let livonia = parse(LIVONIA);
-    group.bench_function(format!("livonia_{}", livonia.len()), |b| {
-        b.iter(|| detect(black_box(&livonia), &params))
-    });
-
-    let tanoa = parse(TANOA);
-    group.bench_function(format!("tanoa_{}", tanoa.len()), |b| {
-        b.iter(|| detect(black_box(&tanoa), &params))
-    });
-
-    // Everything below has more than 5000 points.
-    group.sample_size(10);
-
-    let chernarus2020 = parse(CHERNARUS2020);
-    group.bench_function(format!("chernarus2020_{}", chernarus2020.len()), |b| {
-        b.iter(|| detect(black_box(&chernarus2020), &params))
-    });
-
     let altis = parse(ALTIS);
+    group.sample_size(10);
     group.bench_function("altis_11771", |b| {
         b.iter(|| detect(black_box(&altis), &params))
     });
+
+    shorten(&mut group);
+    for (map, data) in [
+        ("chernarus2020", CHERNARUS2020),
+        ("tanoa", TANOA),
+        ("livonia", LIVONIA),
+    ] {
+        let points = parse(data);
+        let n = points.len();
+        group.sample_size(if n > 5000 { 10 } else { 100 });
+        group.bench_function(format!("{map}_{n}"), |b| {
+            b.iter(|| detect(black_box(&points), &params))
+        });
+    }
 
     group.finish();
 }
@@ -109,6 +119,7 @@ fn bench_geometry(c: &mut Criterion) {
         });
     }
 
+    shorten(&mut group);
     for &n in &[1000usize, 5000] {
         let points = blob(n);
         group.bench_function(format!("convex_hull_blob_{n}"), |b| {

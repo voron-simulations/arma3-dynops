@@ -1,6 +1,8 @@
-use criterion::{Criterion, criterion_group, criterion_main};
+use criterion::measurement::WallTime;
+use criterion::{BenchmarkGroup, Criterion, criterion_group, criterion_main};
 use dynops::population::{Group, MAX_ASSIGNMENTS, plan};
 use std::hint::black_box;
+use std::time::Duration;
 
 /// Altis' measured class histogram (786 farms, 217 hamlets, 61 villages, 23
 /// towns, 19 cities) trimmed to a round 1100 locations, using the weights
@@ -49,6 +51,17 @@ fn faction_budgets(total: u32) -> [u32; 3] {
     [main, second, total - main - second]
 }
 
+/// Criterion's defaults cost well over 10 s per benchmark whatever the sample
+/// size, which would push a full `cargo bench` past its 5 minute budget. Applies
+/// to every later benchmark in `group`, so call it after the ones whose recorded
+/// history was measured with the defaults.
+fn shorten(group: &mut BenchmarkGroup<'_, WallTime>) {
+    group
+        .warm_up_time(Duration::from_millis(500))
+        .measurement_time(Duration::from_secs(1))
+        .nresamples(10_000);
+}
+
 fn bench_plan(c: &mut Criterion) {
     let mut group = c.benchmark_group("population_plan");
     let weights = altis_like_weights();
@@ -74,6 +87,9 @@ fn bench_plan(c: &mut Criterion) {
 
     let cheapest = groups.iter().map(|g| g.cost).min();
     assert_eq!(cheapest, Some(2));
+
+    shorten(&mut group);
+    group.sample_size(50);
 
     // Pool-heavy: every location's share is 1 point, below the cheapest group,
     // so the local pass places nothing and the pool pass spends the whole budget.

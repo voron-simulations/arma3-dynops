@@ -1,8 +1,10 @@
-use criterion::{Criterion, criterion_group, criterion_main};
+use criterion::measurement::WallTime;
+use criterion::{BenchmarkGroup, Criterion, criterion_group, criterion_main};
 use dynops::cluster::{EPSILON, MIN_POINTS, cluster};
 use dynops::kdtree::KdTree;
 use nalgebra::Vector2;
 use std::hint::black_box;
+use std::time::Duration;
 
 const STRATIS: &str = include_str!("../data/objects.Stratis.txt");
 const MALDEN: &str = include_str!("../data/objects.Malden.txt");
@@ -18,6 +20,17 @@ fn parse(data: &str) -> Vec<Vector2<f64>> {
         .filter_map(|line| line.split_once(','))
         .filter_map(|(x, y)| Some(Vector2::new(x.parse().ok()?, y.parse().ok()?)))
         .collect()
+}
+
+/// Criterion's defaults cost well over 10 s per benchmark whatever the sample
+/// size, which would push a full `cargo bench` past its 5 minute budget. Applies
+/// to every later benchmark in `group`, so call it after the ones whose recorded
+/// history was measured with the defaults.
+fn shorten(group: &mut BenchmarkGroup<'_, WallTime>) {
+    group
+        .warm_up_time(Duration::from_millis(500))
+        .measurement_time(Duration::from_secs(1))
+        .nresamples(10_000);
 }
 
 fn bench_dbscan(c: &mut Criterion) {
@@ -41,6 +54,7 @@ fn bench_dbscan(c: &mut Criterion) {
 
     // What `detect` runs: with `min_points` = 2, DBSCAN is plain connected
     // components at radius eps.
+    shorten(&mut group);
     for (eps, id) in DETECT_EPS {
         group.bench_function(format!("components_altis_11771_eps_{id}"), |b| {
             b.iter(|| cluster(black_box(eps), 2, black_box(&altis)))
@@ -72,6 +86,7 @@ fn bench_kdtree(c: &mut Criterion) {
     });
 
     // The same batch at each radius `detect` queries with.
+    shorten(&mut group);
     group.sample_size(10);
     for (eps, id) in DETECT_EPS {
         group.bench_function(format!("within_altis_11771_r{id}"), |b| {
