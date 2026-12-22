@@ -8,6 +8,10 @@ const STRATIS: &str = include_str!("../data/objects.Stratis.txt");
 const MALDEN: &str = include_str!("../data/objects.Malden.txt");
 const ALTIS: &str = include_str!("../data/objects.Altis.txt");
 
+/// The `eps` schedule `locations::detect` walks with its default parameters
+/// (100 * 0.7^k), each with its spelling in benchmark IDs.
+const DETECT_EPS: [(f64, &str); 4] = [(100.0, "100"), (70.0, "70"), (49.0, "49"), (34.3, "34_3")];
+
 fn parse(data: &str) -> Vec<Vector2<f64>> {
     data.lines()
         .filter(|line| !line.is_empty())
@@ -35,6 +39,14 @@ fn bench_dbscan(c: &mut Criterion) {
         b.iter(|| cluster(EPSILON, MIN_POINTS, black_box(&altis)))
     });
 
+    // What `detect` runs: with `min_points` = 2, DBSCAN is plain connected
+    // components at radius eps.
+    for (eps, id) in DETECT_EPS {
+        group.bench_function(format!("components_altis_11771_eps_{id}"), |b| {
+            b.iter(|| cluster(black_box(eps), 2, black_box(&altis)))
+        });
+    }
+
     group.finish();
 }
 
@@ -58,6 +70,21 @@ fn bench_kdtree(c: &mut Criterion) {
             }
         })
     });
+
+    // The same batch at each radius `detect` queries with.
+    group.sample_size(10);
+    for (eps, id) in DETECT_EPS {
+        group.bench_function(format!("within_altis_11771_r{id}"), |b| {
+            b.iter(|| {
+                let mut out = Vec::new();
+                let radius = black_box(eps);
+                for &point in black_box(&altis) {
+                    out.clear();
+                    tree.within(point, radius, &mut out);
+                }
+            })
+        });
+    }
 
     group.finish();
 }

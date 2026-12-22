@@ -7,6 +7,9 @@ use std::hint::black_box;
 const STRATIS: &str = include_str!("../data/objects.Stratis.txt");
 const MALDEN: &str = include_str!("../data/objects.Malden.txt");
 const ALTIS: &str = include_str!("../data/objects.Altis.txt");
+const CHERNARUS2020: &str = include_str!("../data/objects.Chernarus2020.txt");
+const TANOA: &str = include_str!("../data/objects.Tanoa.txt");
+const LIVONIA: &str = include_str!("../data/objects.Livonia.txt");
 
 fn parse(data: &str) -> Vec<Vector2<f64>> {
     data.lines()
@@ -30,8 +33,25 @@ fn bench_detect(c: &mut Criterion) {
         b.iter(|| detect(black_box(&malden), &params))
     });
 
-    let altis = parse(ALTIS);
+    let livonia = parse(LIVONIA);
+    group.bench_function(format!("livonia_{}", livonia.len()), |b| {
+        b.iter(|| detect(black_box(&livonia), &params))
+    });
+
+    let tanoa = parse(TANOA);
+    group.bench_function(format!("tanoa_{}", tanoa.len()), |b| {
+        b.iter(|| detect(black_box(&tanoa), &params))
+    });
+
+    // Everything below has more than 5000 points.
     group.sample_size(10);
+
+    let chernarus2020 = parse(CHERNARUS2020);
+    group.bench_function(format!("chernarus2020_{}", chernarus2020.len()), |b| {
+        b.iter(|| detect(black_box(&chernarus2020), &params))
+    });
+
+    let altis = parse(ALTIS);
     group.bench_function("altis_11771", |b| {
         b.iter(|| detect(black_box(&altis), &params))
     });
@@ -51,6 +71,31 @@ fn ring(n: usize, radius: f64) -> Vec<Vector2<f64>> {
         .collect()
 }
 
+/// A synthetic large settlement: `n` points spread uniformly over a rotated
+/// 400x150m-radius ellipse. Unlike [`ring`], nearly all of them are interior, so
+/// the hull has to discard them. Fixed-seed LCG, so every run sees the same points.
+fn blob(n: usize) -> Vec<Vector2<f64>> {
+    let mut state = 0x2545_F491_4F6C_DD1Du64;
+    // Uniform in [0, 1): the shift leaves 31 bits.
+    let mut next = || {
+        state = state
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        (state >> 33) as f64 / (1u64 << 31) as f64
+    };
+    let (sin, cos) = 0.6f64.sin_cos();
+    (0..n)
+        .map(|_| {
+            let theta = next() * std::f64::consts::TAU;
+            // The square root keeps the density uniform instead of piling up
+            // points at the center.
+            let r = next().sqrt();
+            let (x, y) = (400.0 * r * theta.cos(), 150.0 * r * theta.sin());
+            Vector2::new(x * cos - y * sin, x * sin + y * cos)
+        })
+        .collect()
+}
+
 fn bench_geometry(c: &mut Criterion) {
     let mut group = c.benchmark_group("geometry");
 
@@ -60,6 +105,16 @@ fn bench_geometry(c: &mut Criterion) {
             b.iter(|| convex_hull(black_box(&points)))
         });
         group.bench_function(format!("min_area_obb_{n}"), |b| {
+            b.iter(|| min_area_obb(black_box(&points)))
+        });
+    }
+
+    for &n in &[1000usize, 5000] {
+        let points = blob(n);
+        group.bench_function(format!("convex_hull_blob_{n}"), |b| {
+            b.iter(|| convex_hull(black_box(&points)))
+        });
+        group.bench_function(format!("min_area_obb_blob_{n}"), |b| {
             b.iter(|| min_area_obb(black_box(&points)))
         });
     }
