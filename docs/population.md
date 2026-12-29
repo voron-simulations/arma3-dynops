@@ -61,8 +61,8 @@ The extension never sees class names or positions. SQF keeps its own arrays of
 locations, factions and groups in the same order and maps the returned
 indices back. Factions may be sent before or after the groups that name them.
 
-`callExtension` caps an argument at 10240 bytes, so send long lists in
-several chunks (a few hundred lines each).
+`callExtension` does not limit the size of an argument, only of the returned
+string. SQF still sends long lists a few hundred lines at a time.
 
 Weights, costs, faction indices and the output size are validated at
 `population:plan`, not when added. A protocol error is returned for:

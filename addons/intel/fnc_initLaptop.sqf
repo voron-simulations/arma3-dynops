@@ -17,6 +17,7 @@
     {}, // Code executed on every progress tick
     { 
         _caller addMagazineGlobal "FlashDisk"; 
+        [QGVAR(laptopHacked), [_target]] call CBA_fnc_serverEvent;
         [_caller,"Acts_Accessing_Computer_Out_Short"] remoteExec ["playMove"];
     }, // Code executed on completion
     { [_caller,"Acts_Accessing_Computer_Out_Short"] remoteExec ["playMove"]; }, // Code executed on interrupted

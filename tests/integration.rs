@@ -3,6 +3,7 @@
 //! algorithm and the measurement table these tests are validated against.
 
 use dynops::locations::{DetectParams, Location, LocationClass, detect};
+use dynops::objectives::{Candidate, Distance, Kind, KindSet, MIN_DISTANCE, Pick, pick};
 use nalgebra::Vector2;
 
 fn parse(data: &str) -> Vec<Vector2<f64>> {
@@ -198,4 +199,72 @@ fn test_map_chernarus() {
         include_str!("../data/objects.Chernarus2020.txt"),
         None,
     );
+}
+
+/// Plays `rounds` objectives in a row over a map's detected locations: three
+/// are active at a time, the oldest ends, and the players are then standing
+/// where it was. Checks each pick against the rules the players would notice.
+fn play_objectives(name: &str, data: &str, rounds: u64) -> Vec<Pick> {
+    // Detection order is not stable between runs, and the pick depends on it.
+    let mut locations = detect(&parse(data), &DetectParams::default());
+    locations.sort_by(|p, q| {
+        let (p, q) = (p.obb.center, q.obb.center);
+        p.x.total_cmp(&q.x).then(p.y.total_cmp(&q.y))
+    });
+    let kinds: KindSet = Kind::ALL.into_iter().collect();
+
+    let mut player = locations[0].obb.center;
+    let mut active: Vec<usize> = Vec::new();
+    let mut picks: Vec<Pick> = Vec::new();
+    for seed in 0..rounds {
+        if active.len() == 3 {
+            player = locations[active.remove(0)].obb.center;
+        }
+        let candidates: Vec<Candidate> = locations
+            .iter()
+            .enumerate()
+            .map(|(index, location)| Candidate {
+                class: location.class,
+                military: false,
+                airport: false,
+                occupied: active.contains(&index),
+                distance: Distance::new((location.obb.center - player).norm())
+                    .expect("map distances are finite"),
+            })
+            .collect();
+        let previous = picks.last().map(|p| p.kind);
+        let next = pick(&candidates, kinds, previous, seed)
+            .unwrap_or_else(|| panic!("{name}: nothing to pick in round {seed}"));
+
+        assert!(!active.contains(&next.location), "{name}: location reused");
+        assert_ne!(Some(next.kind), previous, "{name}: kind repeated");
+        let distance = (locations[next.location].obb.center - player).norm();
+        assert!(
+            distance >= MIN_DISTANCE,
+            "{name}: picked {distance:.0}m away"
+        );
+
+        active.push(next.location);
+        picks.push(next);
+    }
+    picks
+}
+
+#[test]
+fn test_objectives_across_maps() {
+    for (name, data) in [
+        ("Stratis", include_str!("../data/objects.Stratis.txt")),
+        ("Tanoa", include_str!("../data/objects.Tanoa.txt")),
+    ] {
+        let picks = play_objectives(name, data, 300);
+        for kind in Kind::ALL {
+            let count = picks.iter().filter(|p| p.kind == kind).count();
+            assert!(count > 60, "{name}: only {count} of 300 were {kind:?}");
+        }
+        assert_eq!(
+            picks,
+            play_objectives(name, data, 300),
+            "{name}: the same seeds must replay the same objectives"
+        );
+    }
 }

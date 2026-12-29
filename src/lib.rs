@@ -2,13 +2,16 @@ pub mod cluster;
 pub mod geometry;
 pub mod kdtree;
 pub mod locations;
+pub mod objectives;
 pub mod population;
+mod rng;
 
 use anyhow::Context as _;
 use arma_rs::{Context, ContextState, Extension, Group, arma};
 use geometry::obb_to_marker_dir;
 use locations::{DetectParams, Location};
 use nalgebra::Vector2;
+use objectives::{Candidate, KindSet};
 use population::Assignment;
 use std::result::Result;
 use std::str::FromStr;
@@ -74,6 +77,7 @@ fn init() -> Extension {
                 .command("page", population_page)
                 .command("end", end_session),
         )
+        .group("objectives", Group::new().command("pick", objectives_pick))
         .command("onMissionEnded", on_mission_ended)
         .finish()
 }
@@ -349,6 +353,31 @@ fn population_page(context: Context, offset: usize) -> Result<String, String> {
         }
         _ => Err("population:page called without a completed population:plan".to_owned()),
     }
+}
+
+/// Stateless, unlike the two protocols above: the input has no size limit and
+/// the answer is one pair, so there is nothing to chunk. That matters because
+/// picks happen throughout the mission, and a session here could replace a
+/// `locations:*` or `population:*` one that is still in progress.
+fn objectives_pick(
+    seed: u64,
+    kinds: String,
+    previous: i64,
+    candidates: String,
+) -> Result<String, String> {
+    let parse = || -> anyhow::Result<_> {
+        Ok((
+            kinds.parse::<KindSet>()?,
+            objectives::parse_previous(previous)?,
+            parse_lines(&candidates, str::parse::<Candidate>)?,
+        ))
+    };
+    let (kinds, previous, candidates) =
+        parse().map_err(|e| format!("invalid objectives:pick input: {e:#}"))?;
+    Ok(match objectives::pick(&candidates, kinds, previous, seed) {
+        Some(pick) => format!("[{},{}]", pick.location, pick.kind.index()),
+        None => "[]".to_owned(),
+    })
 }
 
 /// Backs both `locations:end` and `population:end`: there is one session slot,
@@ -1144,6 +1173,108 @@ mod tests {
         call_ok(&extension, "population:plan", vec![]);
         assert_eq!(call_ok(&extension, "onMissionEnded", vec![]), "OK");
         call_err(&extension, "population:page", num(0));
+    }
+
+    // --- objectives:* ---
+
+    fn pick_args(seed: u64, kinds: &str, previous: i64, candidates: &str) -> Vec<String> {
+        [num(seed), text(kinds), num(previous), text(candidates)].concat()
+    }
+
+    #[test]
+    fn objectives_pick_returns_a_location_and_a_kind() {
+        let extension = init().testing();
+        // The first location is occupied and the last too close, and with two
+        // kinds enabled the previous one is not repeated.
+        let candidates = "2,0,0,1,2000\r\n3,1,0,0,2000\r\n2,0,0,0,10\r\n";
+        assert_eq!(
+            call_ok(
+                &extension,
+                "objectives:pick",
+                pick_args(7, "0,1", 0, candidates)
+            ),
+            "[1,1]"
+        );
+    }
+
+    #[test]
+    fn objectives_pick_without_an_eligible_location_is_empty_not_an_error() {
+        let extension = init().testing();
+        for (kinds, candidates) in [
+            ("0,1,2", ""),
+            ("0,1,2", "2,0,0,1,2000"),
+            ("", "2,0,0,0,2000"),
+        ] {
+            assert_eq!(
+                call_ok(
+                    &extension,
+                    "objectives:pick",
+                    pick_args(1, kinds, -1, candidates)
+                ),
+                "[]"
+            );
+        }
+    }
+
+    #[test]
+    fn objectives_pick_accepts_more_locations_than_fit_the_output_cap() {
+        let extension = init().testing();
+        let lines = vec!["0,0,0,0,12345"; 1100].join("\r\n");
+        assert!(lines.len() > 10240, "{}", lines.len());
+        let output = call_ok(
+            &extension,
+            "objectives:pick",
+            pick_args(3, "0,1,2", -1, &lines),
+        );
+        assert!(output.starts_with('['), "{output}");
+        assert_ne!(output, "[]");
+    }
+
+    #[test]
+    fn objectives_pick_rejects_bad_input_by_name() {
+        let extension = init().testing();
+        for (args, needle) in [
+            (pick_args(1, "0,9", -1, "2,0,0,0,2000"), "kind"),
+            (pick_args(1, "0", 7, "2,0,0,0,2000"), "previous"),
+            (pick_args(1, "0", -2, "2,0,0,0,2000"), "previous"),
+            (pick_args(1, "0", -1, "2,0,0,0,2000\n9,0,0,0,1"), "class"),
+        ] {
+            let output = call_err(&extension, "objectives:pick", args);
+            assert!(output.contains(needle), "{output}");
+        }
+    }
+
+    #[test]
+    fn objectives_pick_leaves_a_running_session_alone() {
+        let extension = init().testing();
+        let candidate = "2,0,0,0,2000";
+
+        call_ok(&extension, "population:begin", num(1));
+        load(&extension, "1", "1", "0,1");
+        call_ok(
+            &extension,
+            "objectives:pick",
+            pick_args(1, "0", -1, candidate),
+        );
+        call_ok(&extension, "population:plan", vec![]);
+        call_ok(
+            &extension,
+            "objectives:pick",
+            pick_args(1, "0", -1, candidate),
+        );
+        assert_eq!(
+            call_ok(&extension, "population:page", num(0)),
+            "[1,[[0,0]]]"
+        );
+
+        call_ok(&extension, "locations:begin", vec![]);
+        call_ok(&extension, "locations:add", text("0,0"));
+        call_ok(
+            &extension,
+            "objectives:pick",
+            pick_args(1, "0", -1, candidate),
+        );
+        assert_eq!(call_ok(&extension, "locations:add", text("1,1")), "2");
     }
 
     #[test]
