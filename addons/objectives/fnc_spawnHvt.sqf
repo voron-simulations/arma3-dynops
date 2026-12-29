@@ -53,6 +53,9 @@ if (_officers isNotEqualTo []) then {
 _group setBehaviour "SAFE";
 _group deleteGroupWhenEmpty true;
 
+// Do not add waypoints here without naming each "dynops_population" at once:
+// population takes any other waypoint in its groups for an order from outside,
+// such as Zeus, and stops managing the group.
 _group setVariable [QEGVAR(population,Location), _location];
 _group setVariable [QEGVAR(population,Faction), _faction];
 EGVAR(population,Groups) pushBack _group;

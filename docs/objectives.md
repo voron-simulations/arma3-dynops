@@ -13,7 +13,7 @@ design, and [Ownership](locations.md#ownership) for who owns a location.
 |---|---|---|---|
 | `DESTROY` | a weapons cache or an empty, locked vehicle of the owning faction | it is destroyed | exact |
 | `HVT` | an officer of the owning faction with its smallest infantry group of three or more as bodyguard | the officer is dead | search area |
-| `INTEL` | a laptop on a table | the flash drive copied from it is delivered | search area |
+| `INTEL` | a laptop on a table | the flash drive copied from it is brought to the delivery marker | search area |
 
 A search area is a circle of 200 m radius that contains the target but is not
 centred on it. Every objective is an Arma task for the whole BLUFOR side, so
@@ -35,6 +35,7 @@ Set these in `initServer.sqf`. Only the first is required.
 | `dynops_objectives_count` | `3` | how many are active at a time |
 | `dynops_objectives_types` | `["DESTROY", "HVT", "INTEL"]` | kinds that may be chosen |
 | `dynops_objectives_enemySides` | `["EAST", "GUER"]` | owners whose locations are used; `WEST` is not accepted |
+| `dynops_objectives_deliveryMarker` | `"dynops_objectives_delivery"` | marker that intel is brought to |
 | `dynops_objectives_seed` | `0` | varies the sequence of choices |
 
 ```sqf
@@ -42,19 +43,26 @@ dynops_objectives_enabled = true;
 dynops_objectives_seed = 7;
 ```
 
-`INTEL` needs a place to deliver to. Put a repeatable trigger at the players'
-base, activated by BLUFOR being present and evaluated on every client, not on
-the server only:
+`INTEL` needs a marker named `dynops_objectives_delivery` at the players' base,
+placed in the editor. A rectangle or ellipse is used as drawn, but never smaller
+than 10 m from its centre to its edge; an icon counts as that minimum. Without
+the marker a warning is logged and no intel objectives are started. The mission
+needs no trigger.
 
-```sqf
-// Condition
-this && { vehicle player in thisList }
-// On activation
-call DynOps_fnc_deliverIntel
-```
+## What runs where
 
-Without such a trigger intel objectives can never be completed, so leave
-`"INTEL"` out of `dynops_objectives_types` instead.
+Only the server needs this mod. Players can join without it, and without CBA.
+
+| Piece | Runs on | Reaches clients as |
+|---|---|---|
+| choosing, spawning, checking and cleaning up | server | ordinary vanilla objects and units |
+| tasks and their notifications | server calls `BIS_fnc_taskCreate` and `BIS_fnc_taskSetState` | the vanilla task framework, which also updates players who join later |
+| search areas | server | global markers |
+| hacking the laptop | the player's client, as code the server sends with the vanilla `BIS_fnc_holdActionAdd`, also to players who join later | the drive goes into the player's inventory; a public variable on the laptop tells the server |
+| delivery | server, by looking for living BLUFOR players with a flash drive at the marker | the drive disappears and the task succeeds |
+
+A mission that restricts `CfgRemoteExec` must still allow `playMove` and
+`playSound3D`, which the hack uses for its animation and sound.
 
 ## Life of an objective
 
@@ -73,7 +81,8 @@ of it. Until then its location is not used again.
 For intel, a hacked laptop can be hacked again, so losing the player who carries
 the flash drive does not lose the objective. Flash drives do not record where
 they came from: each one delivered completes the oldest active intel objective
-whose laptop has been hacked.
+whose laptop has been hacked, and earns BLUFOR its intel points. Drives are only
+taken while such an objective exists.
 
 The bodyguard is an ordinary group without waypoints. It is listed in
 `DynOps_population_Groups` and tagged like [population's own

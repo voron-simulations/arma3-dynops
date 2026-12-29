@@ -17,7 +17,8 @@
     {}, // Code executed on every progress tick
     { 
         _caller addMagazineGlobal "FlashDisk"; 
-        [QGVAR(laptopHacked), [_target]] call CBA_fnc_serverEvent;
+        // A variable, because this runs on the player's machine, where neither this mod nor CBA may be loaded.
+        _target setVariable [QGVAR(IsHacked), true, true];
         [_caller,"Acts_Accessing_Computer_Out_Short"] remoteExec ["playMove"];
     }, // Code executed on completion
     { [_caller,"Acts_Accessing_Computer_Out_Short"] remoteExec ["playMove"]; }, // Code executed on interrupted

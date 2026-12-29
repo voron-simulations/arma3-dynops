@@ -8,6 +8,8 @@
 		dynops_objectives_count - NUMBER, default 3
 		dynops_objectives_types - ARRAY of "DESTROY", "HVT", "INTEL"; default all
 		dynops_objectives_enemySides - ARRAY of "EAST", "GUER"; default both
+		dynops_objectives_deliveryMarker - STRING, marker intel is brought to;
+			default "dynops_objectives_delivery"
 		dynops_objectives_seed - NUMBER, default 0
 
 	Publishes:
@@ -43,6 +45,12 @@ private _readList = {
 private _count = missionNamespace getVariable [QGVAR(count), 3];
 private _seed = missionNamespace getVariable [QGVAR(seed), 0];
 private _types = [QGVAR(types), OBJECTIVE_TYPES] call _readList;
+private _deliveryMarker = missionNamespace getVariable [QGVAR(deliveryMarker), QGVAR(delivery)];
+if ("INTEL" in _types && { allMapMarkers findIf { _x == _deliveryMarker } == -1 }) then {
+	// It could be started, but never be completed.
+	WARNING_1("No INTEL objectives: there is no marker '%1' to deliver to",_deliveryMarker);
+	_types = _types - ["INTEL"];
+};
 // WEST is not allowed: objectives are given to BLUFOR.
 private _enemySides = [QGVAR(enemySides), ["EAST", "GUER"]] call _readList;
 
@@ -54,6 +62,7 @@ GVAR(Settings) = createHashMapFromArray [
 	["count", floor _count],
 	["types", _types],
 	["enemySides", _enemySides],
+	["deliveryMarker", _deliveryMarker],
 	// SQF prints larger numbers in scientific notation, which the extension
 	// cannot parse as an integer.
 	["seed", (floor abs _seed) mod 1000000]
@@ -63,8 +72,6 @@ GVAR(PreviousType) = "";
 GVAR(NextPickTime) = 0;
 GVAR(IsIdle) = false;
 
-[QEGVAR(intel,laptopHacked), DynOps_fnc_onLaptopHacked] call CBA_fnc_addEventHandler;
-[QEGVAR(intel,delivered), DynOps_fnc_onIntelDelivered] call CBA_fnc_addEventHandler;
 [DynOps_fnc_tickObjectives, TICK_SECONDS] call CBA_fnc_addPerFrameHandler;
 
 INFO_3("Objectives started: %1 at a time, types %2, enemy sides %3",floor _count,_types,_enemySides);

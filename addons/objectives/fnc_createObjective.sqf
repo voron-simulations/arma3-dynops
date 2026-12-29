@@ -1,4 +1,7 @@
 /*
+	Runs on the server. Clients may not have this mod, so what reaches them from
+	here is vanilla: the task framework, a marker, and finished texts.
+
 	Spawns an objective, gives BLUFOR the task and records it in
 	GVAR(Objectives).
 
@@ -11,7 +14,6 @@
 		"target" - OBJECT to destroy, kill or hack
 		"entities" - ARRAY of OBJECT, everything spawned, target included
 		"group" - GROUP spawned, or grpNull
-		"isCollected" - BOOL, whether the intel was taken; only for "INTEL"
 
 	Params:
 		0: HashMap - the location
@@ -46,7 +48,6 @@ private _objective = createHashMapFromArray [
 	["entities", _entities],
 	["group", _group]
 ];
-if (_type == "INTEL") then { _objective set ["isCollected", false]; };
 
 private _place = _location getOrDefault ["name", "the marked area"];
 private _texts = switch (_type) do {

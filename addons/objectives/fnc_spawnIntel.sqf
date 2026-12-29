@@ -1,6 +1,6 @@
 /*
-	Spawns the target of an "INTEL" objective: a laptop on a table, hacked and
-	delivered the way the intel addon does it.
+	Spawns the target of an "INTEL" objective: a laptop on a table, hacked the
+	way the intel addon does it and delivered to DynOps_fnc_resolveDeliveries.
 
 	A laptop rather than a document on the ground, because it can be hacked
 	again: if the player carrying the data is lost, the objective is not.

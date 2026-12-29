@@ -1,7 +1,7 @@
 /*
-	One round of the objectives loop: ends the objectives that are over, removes
-	the leftovers nobody is near, and starts at most one new objective. One per
-	round because collecting candidates and spawning in the same frame is the
+	One round of the objectives loop, on the server: ends the objectives that are
+	over, removes the leftovers nobody is near, and starts at most one new
+	objective. One per round because collecting candidates and spawning in the same frame is the
 	expensive part, and nobody notices objectives arriving seconds apart.
 */
 #include "script_component.hpp"
@@ -12,6 +12,10 @@
 } forEach GVAR(Objectives);
 
 private _players = allPlayers - entities "HeadlessClient_F";
+// side group, because an incapacitated player's own side reads as civilian.
+private _team = _players select { alive _x && { side group _x == west } };
+[_team] call DynOps_fnc_resolveDeliveries;
+
 private _remaining = [];
 {
 	private _isGone = [_x, _players] call DynOps_fnc_cleanupObjective;
@@ -23,9 +27,7 @@ private _active = { (_x get "state") == "ACTIVE" } count GVAR(Objectives);
 if (_active >= (GVAR(Settings) get "count") || { time < GVAR(NextPickTime) }) exitWith {};
 
 // Distances are measured from the players, so there is nothing sensible to pick
-// before somebody has joined. side group, because an incapacitated player's own
-// side reads as civilian.
-private _team = _players select { alive _x && { side group _x == west } };
+// before somebody has joined.
 if (_team isEqualTo []) exitWith {};
 
 private _pick = [_team] call DynOps_fnc_pickObjective;

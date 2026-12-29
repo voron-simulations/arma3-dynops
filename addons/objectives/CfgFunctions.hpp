@@ -11,10 +11,9 @@ class CfgFunctions {
             PATHTO_FNC(enemyFaction);
             PATHTO_FNC(pickObjective);
             PATHTO_FNC(cleanupObjective);
-            PATHTO_FNC(onIntelDelivered);
             PATHTO_FNC(spawnHvt);
             PATHTO_FNC(spawnAsset);
-            PATHTO_FNC(onLaptopHacked);
+            PATHTO_FNC(resolveDeliveries);
         };
     };
 };

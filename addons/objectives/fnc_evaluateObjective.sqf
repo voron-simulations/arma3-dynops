@@ -1,6 +1,6 @@
 /*
 	Decides what state an objective should be in, without changing anything.
-	Intel is never found complete here: DynOps_fnc_onIntelDelivered ends it.
+	Intel is never found complete here: DynOps_fnc_resolveDeliveries ends it.
 
 	Params:
 		0: HashMap - an objective, see DynOps_fnc_createObjective
