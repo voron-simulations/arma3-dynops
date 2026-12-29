@@ -35,20 +35,19 @@ if (!isNil "lambs_wp_fnc_taskGarrison") then {
 units _group doFollow leader _group;
 
 // Own waypoints are only still there if the order was appended to them. They go,
-// because a patrol cycles and would never get to it. Index 0 is the group's
-// implicit start waypoint, which is not an order.
-private _own = (waypoints _group) select { (_x select 1) > 0 && { waypointName _x == OWN_WAYPOINT_NAME } };
-private _current = currentWaypoint _group;
-private _next = if (_own findIf { (_x select 1) == _current } != -1) then {
-	1
-} else {
-	1 max (_current - ({ (_x select 1) < _current } count _own))
-};
+// because a patrol cycles and would never get to it. An own waypoint at index 0
+// is the start waypoint and stays: without it the first order would move into
+// its place, and scripts that skip the start waypoint would no longer see it.
+private _own = (waypoints _group) select { (_x select 1) > 0 && { _x call DynOps_fnc_isOwnWaypoint } };
 // Last to first, because deleting one renumbers those after it.
 reverse _own;
 { deleteWaypoint _x; } forEach _own;
-// Set even if nothing was deleted: nothing documents that a leader takes up a
-// waypoint it was given while stopped.
-if (_next < count waypoints _group) then { _group setCurrentWaypoint [_group, _next]; };
+
+// Points the group at the first order explicitly. currentWaypoint cannot be
+// relied on after others and the lines above deleted waypoints, and nothing
+// documents that a leader takes up a waypoint it was given while stopped. A
+// patrol that has already done part of its orders starts them again.
+private _firstOrder = (waypoints _group) findIf { !(_x call DynOps_fnc_isOwnWaypoint) };
+if (_firstOrder != -1) then { _group setCurrentWaypoint [_group, _firstOrder]; };
 
 INFO_1("Released group %1: it has orders from elsewhere",_group call BIS_fnc_netId);

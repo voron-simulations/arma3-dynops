@@ -127,9 +127,11 @@ if (count _slots >= 4) then {
 // All of them, including the HOLD that the LAMBS garrison adds and the implicit
 // start waypoint at index 0, so that what is left unnamed is someone else's.
 { _x setWaypointName OWN_WAYPOINT_NAME; } forEach waypoints _group;
-// If the engine keeps no name for the start waypoint, checking it would release
-// every group at once, so the check then begins after it.
-_group setVariable [QGVAR(FirstCheckedWaypoint), parseNumber (waypointName [_group, 0] != OWN_WAYPOINT_NAME)];
+// See DynOps_fnc_isOwnWaypoint: without this, an engine that keeps no name for
+// the start waypoint would have every group released at once.
+if (waypointName [_group, 0] != OWN_WAYPOINT_NAME) then {
+	_group setVariable [QGVAR(UnnamedStart), waypointPosition [_group, 0]];
+};
 
 _group setVariable [QGVAR(Location), _location];
 _group setVariable [QGVAR(Faction), _faction];

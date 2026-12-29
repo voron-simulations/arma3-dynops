@@ -189,6 +189,8 @@ populated groups must leave such a group alone.
 Limits:
 
 - Orders that leave no waypoint, such as `doMove`, do not release a group.
+- Editing a waypoint DynOps placed does not either: moved elsewhere, it still
+  has DynOps' name.
 - A released group is simulated for the rest of the mission, so a commander who
   orders every group gives up the savings.
 - Release assumes that groups stay local to the server. Groups moved to a

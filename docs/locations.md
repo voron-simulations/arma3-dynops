@@ -65,7 +65,7 @@ count from `locations:detect`.
 |---|---|
 | `fnc_collectBuildings` | The one building scan (`nearestTerrainObjects` + `BIS_fnc_isBuildingEnterable`). Called once per pipeline run and threaded through, rather than re-scanned by every downstream function. |
 | `fnc_detectLocations` | Drives the chunked protocol above: `begin`, batched `add` (400 buildings/chunk), `detect`, `page` to exhaustion, `end`. Returns an array of hashmaps (`pos`, `a`, `b`, `dir`, `buildings`, `class`). |
-| `fnc_annotateLocations` | Enriches each detection in place with `name`/`type` (adopted from a real map-config location if its position falls inside the detection's OBB, else synthesised from class + `BIS_fnc_locationDescription`), `isAirport`, `isMilitary`, `hasHospital`. The first two mean that the location touches an airfield or a military site, not that it contains its centre. |
+| `fnc_annotateLocations` | Enriches each detection in place with `name`/`type` (adopted from a real map-config location if its position falls inside the detection's OBB, else synthesised from class + `BIS_fnc_locationDescription`), `isAirport`, `isMilitary`, `hasHospital`. The first two mean that at least a tenth of the location's buildings stand on an airfield or a military site. |
 | `fnc_assignOwners` | Sets the `owner` key on every location (`"WEST"`, `"EAST"`, `"GUER"` or `""` for unowned) from the default owner, the ownership rules and the owner markers. See [Ownership](#ownership). |
 | `fnc_createLocationObjects` | Creates real Arma `Location` objects, gated by a minimum class (default `1`, Hamlet) -- 1106 locations on Altis, most of them 2-4 building farms, would slow down every `nearestLocations` call in the mission if all became real Locations. Mirrors each location's owner onto the object as the variable `dynops_locations_Owner`. |
 | `fnc_drawLocationMarkers` | Debug tool. Runs the full pipeline standalone and draws one `RECTANGLE` marker per location, coloured by class, labelled with name + building count. Clears its own previously-drawn markers first, so it's safe to re-run from the debug console. |
@@ -130,14 +130,23 @@ Decisions normally live in the extension
 up on its own in a short list, with nothing to tune, and the layers around the
 rules are SQF. A session command would mean more marshalling than logic.
 
-### Why airfields and bases match by area
+### Why airfields and bases match by buildings
 
-A location is `isAirport` or `isMilitary` if its box, grown by the site's
-radius, contains the site's centre, that is, if the two areas touch. Asking for
-the centre to lie inside the box itself fails for all five airfields of Tanoa:
-the centre is open ground, and detections are clusters of buildings. The test
-slightly over-reaches at the corners, which only pulls in a building cluster
-next to the site.
+A location is `isAirport` or `isMilitary` if at least a tenth of its buildings
+stand on the site. Asking for the site's centre to lie in the location's box
+fails for all five airfields of Tanoa: the centre is open ground, and detections
+are clusters of buildings.
+
+The ground of an airfield is a rectangle along the runway around its taxi
+points, 100 m wider on every side to take in aprons and hangars. That of a
+military site is the size and direction its map location has in the config, which
+is the extent of the label and only roughly that of the base.
+
+The tenth keeps out a town that merely borders on a site: Telos on Altis has 3
+of its 155 buildings within a military area, and would otherwise get the weight
+of a base and fall under every rule for `military`. The price is that a base
+inside a large settlement goes unrecognised, as at the airfield of Stratis. An
+airfield without taxi points in its config is logged and ignored.
 
 Military sites are recognised by the class name of the map location as well as
 by its displayed text, which is localised and need not say "military": Tanoa's
