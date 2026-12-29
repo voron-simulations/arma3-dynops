@@ -105,8 +105,43 @@ side's factions together over the locations that side owns, see
 
 `fnc_initLocations` runs once the mission clock has started (`time > 0`), after
 `init.sqf` and `initServer.sqf` have been launched, so the default and the rules
-can be set there. The reasoning is in
-[`adr/0003`](../adr/0003-ownership-rules-and-releasable-groups.md).
+can be set there.
+
+#### Why rules by kind
+
+A mission where one side holds the towns and bases and another the countryside
+would otherwise need a marker on nearly every settlement: Tanoa has 417
+detections. The principle is the same within and between the layers: the later
+one wins.
+
+A rule with a misspelt kind or side is ignored as a whole, because applying its
+valid part would give a map that is almost right, which is harder to notice than
+one that is plainly wrong.
+
+#### Why not first match wins
+
+It is common in firewalls, but on overlapping markers the later one wins, and
+two conventions in one feature invite mistakes.
+
+#### Why not in the extension
+
+Decisions normally live in the extension
+([`adr/0001`](../adr/0001-location-detection.md)). Here each location is looked
+up on its own in a short list, with nothing to tune, and the layers around the
+rules are SQF. A session command would mean more marshalling than logic.
+
+### Why airfields and bases match by area
+
+A location is `isAirport` or `isMilitary` if its box, grown by the site's
+radius, contains the site's centre, that is, if the two areas touch. Asking for
+the centre to lie inside the box itself fails for all five airfields of Tanoa:
+the centre is open ground, and detections are clusters of buildings. The test
+slightly over-reaches at the corners, which only pulls in a building cluster
+next to the site.
+
+Military sites are recognised by the class name of the map location as well as
+by its displayed text, which is localised and need not say "military": Tanoa's
+`MilitaryBase01` is displayed as "training base".
 
 ### Usage
 

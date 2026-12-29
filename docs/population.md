@@ -184,6 +184,41 @@ A populated group belongs to DynOps until it has a waypoint that DynOps did not
 place. Within 5 seconds of that, whoever placed it, the group can move again, is
 no longer frozen at a distance, has lost the waypoints DynOps gave it, and
 carries `dynops_population_Released = true`. Code in DynOps that gives tasks to
-populated groups must leave such a group alone. A group is never taken back.
-The reasoning and the limits are in
-[`adr/0003`](../adr/0003-ownership-rules-and-releasable-groups.md).
+populated groups must leave such a group alone.
+
+Limits:
+
+- Orders that leave no waypoint, such as `doMove`, do not release a group.
+- A released group is simulated for the rest of the mission, so a commander who
+  orders every group gives up the savings.
+- Release assumes that groups stay local to the server. Groups moved to a
+  headless client would need it to run there.
+
+### Why Dynamic Simulation
+
+Hundreds of AI are only affordable if those far from the players are frozen.
+Groups wake within 1000 m by default, twice Arma's own default, which is within
+sight and rifle range in open country. The mission variable
+`dynops_dynsim_groupDistance` overrides it. Units placed by the mission maker
+are not opted in.
+
+### Why waypoint names
+
+DynOps names every waypoint it places, so any other name is somebody else's
+order, whether that is Zeus, a commander mod or a mission script. DynOps' own
+waypoints go on release because a cycling patrol would never get to an order
+appended behind it.
+
+Release is permanent because DynOps cannot tell a finished order from one whose
+next leg is still to come, and a group that went back to its garrison would be
+fighting its commander.
+
+### Why not another mechanism
+
+- **An event instead of polling.** Arma has none for an added waypoint. The one
+  for Zeus placing a waypoint covers Zeus only.
+- **Comparing with a recorded list of waypoints.** The list would have to be
+  kept in step with everything that may legitimately touch a waypoint. A name
+  travels with the waypoint itself.
+- **A function other mods call to take a group over.** They would have to know
+  about DynOps, and Zeus and existing scripts do not.

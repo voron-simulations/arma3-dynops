@@ -6,7 +6,7 @@
 	holds (see adr/0002-population.md).
 
 	Three layers, each overriding the one before (see
-	adr/0003-ownership-rules-and-releasable-groups.md):
+	docs/locations.md):
 
 	1. The mission variable dynops_locations_defaultOwner (default "EAST")
 	   owns every location.
