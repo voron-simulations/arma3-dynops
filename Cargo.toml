@@ -56,6 +56,10 @@ name = "locations"
 harness = false
 
 [[bench]]
+name = "objectives"
+harness = false
+
+[[bench]]
 name = "population"
 harness = false
 

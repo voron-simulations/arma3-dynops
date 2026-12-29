@@ -61,8 +61,8 @@ The extension never sees class names or positions. SQF keeps its own arrays of
 locations, factions and groups in the same order and maps the returned
 indices back. Factions may be sent before or after the groups that name them.
 
-`callExtension` caps an argument at 10240 bytes, so send long lists in
-several chunks (a few hundred lines each).
+`callExtension` does not limit the size of an argument, only of the returned
+string. SQF still sends long lists a few hundred lines at a time.
 
 Weights, costs, faction indices and the output size are validated at
 `population:plan`, not when added. A protocol error is returned for:
@@ -171,6 +171,7 @@ Mission-maker setup (budgets, seed, owner markers, in-game cost checks) is in
 | `fnc_initPopulation` (`addons/population/`) | Orchestrator, server-only: groups `dynops_population_budgets` by the faction's side and calls `fnc_populateSide` for each side that owns locations. Publishes `GVAR(Groups)`. |
 | `fnc_populateSide` | One side's run: builds the side-wide catalogue (each group tagged with its faction index and cost), drives the `population:*` protocol once, pages the assignments back and spawns each via `fnc_populateLocation`. |
 | `fnc_populateLocation` | Spawns each group assigned to one location with `BIS_fnc_spawnGroup`: garrisons it in building positions while the location has 4 or more still free, else gives it a cycling patrol inside the location. Free positions are tracked per location (`garrisonSlots` on the location HashMap) and shared by every group assigned there. Names the group's waypoints and opts it in to Dynamic Simulation. |
+| `fnc_claimWaypoints` | Names all waypoints a group has as DynOps' own. Needed for every group added to `DynOps_population_Groups`, including those of [objectives](objectives.md). |
 | `fnc_releaseOrderedGroups` | Runs every 5 seconds after population: finds groups that have a waypoint DynOps did not place and passes them to `fnc_releaseGroup`. |
 | `fnc_releaseGroup` | Hands a group over for good, see [below](#frozen-and-released-groups). |
 | `fnc_initDynamicSimulation` (`addons/dynsim/`) | Switches Arma's Dynamic Simulation on and sets the distance within which groups wake up. |

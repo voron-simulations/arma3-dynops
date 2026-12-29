@@ -209,6 +209,19 @@ impl LocationClass {
             LocationClass::City => 4,
         }
     }
+
+    /// Inverse of [`index`](Self::index), for commands that take a class back
+    /// from SQF. `None` for an index no class has.
+    pub fn from_index(index: u8) -> Option<Self> {
+        match index {
+            0 => Some(LocationClass::Farm),
+            1 => Some(LocationClass::Hamlet),
+            2 => Some(LocationClass::Village),
+            3 => Some(LocationClass::Town),
+            4 => Some(LocationClass::City),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -297,6 +310,15 @@ pub fn detect(points: &[Vector2<f64>], params: &DetectParams) -> Vec<Location> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn class_index_round_trips() {
+        for index in 0..5 {
+            let class = LocationClass::from_index(index).expect("a known class");
+            assert_eq!(class.index(), index);
+        }
+        assert_eq!(LocationClass::from_index(5), None);
+    }
 
     fn grid(origin: Vector2<f64>, n: usize, spacing: f64) -> Vec<Vector2<f64>> {
         (0..n)

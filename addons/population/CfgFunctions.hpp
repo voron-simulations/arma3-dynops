@@ -10,6 +10,7 @@ class CfgFunctions {
             PATHTO_FNC(releaseOrderedGroups);
             PATHTO_FNC(releaseGroup);
             PATHTO_FNC(isOwnWaypoint);
+            PATHTO_FNC(claimWaypoints);
         };
     };
 };

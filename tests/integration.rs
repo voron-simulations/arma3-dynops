@@ -2,7 +2,9 @@
 //! building dumps in `data/`. See adr/0001-location-detection.md for the
 //! algorithm and the measurement table these tests are validated against.
 
+use dynops::geometry::{Obb, obb_to_marker_dir};
 use dynops::locations::{DetectParams, Location, LocationClass, detect};
+use dynops::objectives::{Candidate, Distance, Kind, KindSet, MIN_DISTANCE, Pick, pick};
 use nalgebra::Vector2;
 
 fn parse(data: &str) -> Vec<Vector2<f64>> {
@@ -198,4 +200,110 @@ fn test_map_chernarus() {
         include_str!("../data/objects.Chernarus2020.txt"),
         None,
     );
+}
+
+/// Distance from `player` to a location's box, written exactly as
+/// `fnc_distanceToLocation` does it: from the marker direction, by bearing.
+fn box_distance(obb: &Obb, player: Vector2<f64>) -> f64 {
+    let offset = player - obb.center;
+    let bearing = offset.x.atan2(offset.y) - obb_to_marker_dir(obb.angle).to_radians();
+    let outside = |along: f64, half: f64| ((offset.norm() * along).abs() - half).max(0.0);
+    outside(bearing.sin(), obb.a.max(25.0)).hypot(outside(bearing.cos(), obb.b.max(25.0)))
+}
+
+#[test]
+fn test_box_distance_bounds_the_distance_to_every_point_of_the_box() {
+    let points = parse(include_str!("../data/objects.Tanoa.txt"));
+    for location in detect(&points, &DetectParams::default()) {
+        let obb = location.obb;
+        // Samples of the box that placement draws from, edges included.
+        let (sin, cos) = obb.angle.sin_cos();
+        let inside: Vec<Vector2<f64>> = (-10..=10)
+            .flat_map(|i| (-10..=10).map(move |j| (f64::from(i) / 10.0, f64::from(j) / 10.0)))
+            .map(|(i, j)| (i * obb.a.max(25.0), j * obb.b.max(25.0)))
+            .map(|(u, v)| obb.center + Vector2::new(u * cos - v * sin, u * sin + v * cos))
+            .collect();
+        for step in 0..16 {
+            let around = f64::from(step) * std::f64::consts::TAU / 16.0;
+            let player = obb.center + Vector2::new(around.cos(), around.sin()) * 700.0;
+            let nearest = inside
+                .iter()
+                .map(|point| (point - player).norm())
+                .fold(f64::INFINITY, f64::min);
+            let distance = box_distance(&obb, player);
+            // The samples are up to a tenth of the box apart, so the nearest one
+            // is a little further than the box itself, never closer.
+            assert!(distance <= nearest + 1e-6, "{distance} > {nearest}");
+            assert!(nearest - distance < 25.0, "{distance} << {nearest}");
+        }
+        assert!(inside.iter().all(|&p| box_distance(&obb, p) < 1e-6));
+    }
+}
+
+/// Plays `rounds` objectives in a row over a map's detected locations: three
+/// are active at a time, the oldest ends, and the players are then standing
+/// where it was. Checks each pick against the rules the players would notice.
+fn play_objectives(name: &str, data: &str, rounds: u64) -> Vec<Pick> {
+    // Detection order is not stable between runs, and the pick depends on it.
+    let mut locations = detect(&parse(data), &DetectParams::default());
+    locations.sort_by(|p, q| {
+        let (p, q) = (p.obb.center, q.obb.center);
+        p.x.total_cmp(&q.x).then(p.y.total_cmp(&q.y))
+    });
+    let kinds: KindSet = Kind::ALL.into_iter().collect();
+
+    let mut player = locations[0].obb.center;
+    let mut active: Vec<usize> = Vec::new();
+    let mut picks: Vec<Pick> = Vec::new();
+    for seed in 0..rounds {
+        if active.len() == 3 {
+            player = locations[active.remove(0)].obb.center;
+        }
+        let candidates: Vec<Candidate> = locations
+            .iter()
+            .enumerate()
+            .map(|(index, location)| Candidate {
+                class: location.class,
+                military: false,
+                airport: false,
+                occupied: active.contains(&index),
+                distance: Distance::new(box_distance(&location.obb, player))
+                    .expect("map distances are finite"),
+            })
+            .collect();
+        let previous = picks.last().map(|p| p.kind);
+        let next = pick(&candidates, kinds, previous, seed)
+            .unwrap_or_else(|| panic!("{name}: nothing to pick in round {seed}"));
+
+        assert!(!active.contains(&next.location), "{name}: location reused");
+        assert_ne!(Some(next.kind), previous, "{name}: kind repeated");
+        let distance = box_distance(&locations[next.location].obb, player);
+        assert!(
+            distance >= MIN_DISTANCE,
+            "{name}: picked {distance:.0}m away"
+        );
+
+        active.push(next.location);
+        picks.push(next);
+    }
+    picks
+}
+
+#[test]
+fn test_objectives_across_maps() {
+    for (name, data) in [
+        ("Stratis", include_str!("../data/objects.Stratis.txt")),
+        ("Tanoa", include_str!("../data/objects.Tanoa.txt")),
+    ] {
+        let picks = play_objectives(name, data, 300);
+        for kind in Kind::ALL {
+            let count = picks.iter().filter(|p| p.kind == kind).count();
+            assert!(count > 60, "{name}: only {count} of 300 were {kind:?}");
+        }
+        assert_eq!(
+            picks,
+            play_objectives(name, data, 300),
+            "{name}: the same seeds must replay the same objectives"
+        );
+    }
 }
