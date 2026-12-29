@@ -22,11 +22,12 @@ private _group = _objective get "group";
 private _entities = (_objective get "entities") select { !isNull _x };
 
 // Orders from outside, such as Zeus, mean somebody else is using the group now,
-// so its survivors are no longer ours to delete. Nothing here gives it waypoints,
-// so any besides the implicit first one is such an order. Population sets the
-// variable when it stops managing a group, after which the waypoints may be gone.
+// so its survivors are no longer ours to delete. Population sets the variable
+// when it notices such orders; the waypoints are checked as well because that can
+// take it a few seconds.
 private _isTakenOver = !isNull _group && {
-	count waypoints _group > 1 || { _group getVariable [QEGVAR(population,Released), false] }
+	_group getVariable [QEGVAR(population,Released), false]
+		|| { (waypoints _group) findIf { !(_x call DynOps_fnc_isOwnWaypoint) } != -1 }
 };
 if (_isTakenOver) then { _entities = _entities select { !alive _x }; };
 

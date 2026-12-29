@@ -8,7 +8,7 @@ class EditorData
 	toggles=1;
 	class ItemIDProvider
 	{
-		nextID=10;
+		nextID=11;
 	};
 	class MarkerIDProvider
 	{
@@ -71,7 +71,7 @@ class Mission
 	};
 	class Entities
 	{
-		items=2;
+		items=3;
 		class Item0
 		{
 			dataType="Group";
@@ -229,6 +229,19 @@ class Mission
 			name="respawn_west";
 			type="Empty";
 			id=9;
+		};
+		class Item2
+		{
+			dataType="Marker";
+			position[]={2898.5,29.3,6184.5};
+			name="dynops_objectives_delivery";
+			markerType="ELLIPSE";
+			type="ellipse";
+			colorName="ColorWEST";
+			a=25;
+			b=25;
+			fillName="Border";
+			id=10;
 		};
 	};
 };

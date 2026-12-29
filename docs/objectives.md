@@ -49,6 +49,10 @@ than 10 m from its centre to its edge; an icon counts as that minimum. Without
 the marker a warning is logged and no intel objectives are started. The mission
 needs no trigger.
 
+A complete example is the [`DynOps_Tanoa`
+mission](../missions/DynOps_Tanoa.Tanoa/initServer.sqf). Its delivery marker is a
+circle of 25 m radius around the respawn point.
+
 ## What runs where
 
 Only the server needs this mod. Players can join without it, and without CBA.
@@ -101,12 +105,13 @@ come from a canceled objective, from a drive that was dropped or left on a body,
 replaced, and then picked up again, from elsewhere in the mission, or from two
 players finishing the same hack at the same moment.
 
-The bodyguard is an ordinary group without waypoints. It is listed in
+The bodyguard is an ordinary group that stays where it spawned. Unlike
+population's groups it is never frozen by Dynamic Simulation. It is listed in
 `DynOps_population_Groups` and tagged like [population's own
 groups](../addons/population/README.md#mission-setup), so Zeus or any other
-controller can give it orders. Once one has, by adding a waypoint, the survivors
-are not deleted when the objective is cleaned up and stay in that list. The same
-goes for a group with the variable `dynops_population_Released`.
+controller can give it orders. Once one has, by adding a waypoint, population
+[releases the group](population.md#frozen-and-released-groups), and its survivors
+are not deleted when the objective is cleaned up and stay in that list.
 
 ## Extension protocol
 
@@ -225,8 +230,10 @@ canceled like any other whose target vanished.
 Groups that got orders from outside are kept because somebody else, such as a Zeus,
 is using them by then, and their units would vanish in the middle of it.
 
-The bodyguard has no waypoints. Any added in code must be named
-`dynops_population`, or population takes them for orders from outside.
+Population takes any waypoint it does not know for an order from outside, and the
+engine gives every group a start waypoint. `DynOps_fnc_claimWaypoints` marks the
+bodyguard's as known, as it does for population's own groups. Without it every
+bodyguard would be released within seconds and never cleaned up.
 
 ### Why intel is a laptop
 

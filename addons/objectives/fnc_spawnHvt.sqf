@@ -3,8 +3,8 @@
 	with a fireteam as bodyguard. A faction without an officer class (Syndikat)
 	is represented by the fireteam's own leader.
 
-	The group is an ordinary one: no waypoints, nothing disabled, and listed and
-	tagged like the groups DynOps_fnc_populateLocation spawns, so whatever
+	The group is an ordinary one: no waypoints added, nothing disabled, never
+	frozen by Dynamic Simulation, and listed and tagged like the groups DynOps_fnc_populateLocation spawns, so whatever
 	commands those can command this one too.
 
 	Params:
@@ -51,9 +51,10 @@ if (_officers isNotEqualTo []) then {
 _group setBehaviour "SAFE";
 _group deleteGroupWhenEmpty true;
 
-// Do not add waypoints here without naming each "dynops_population" at once:
-// population takes any other waypoint in its groups for an order from outside,
-// such as Zeus, and stops managing the group.
+// Population releases a listed group that has a waypoint it does not know, and
+// the engine's start waypoint would be one. Waypoints added here must come
+// before this line.
+[_group] call DynOps_fnc_claimWaypoints;
 _group setVariable [QEGVAR(population,Location), _location];
 _group setVariable [QEGVAR(population,Faction), _faction];
 EGVAR(population,Groups) pushBack _group;

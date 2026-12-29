@@ -8,7 +8,7 @@
 	included, puts its first order at index 0.
 
 	The start waypoint is the exception, because the engine makes it and may not
-	keep a name on it. DynOps_fnc_populateLocation notices that and records
+	keep a name on it. DynOps_fnc_claimWaypoints notices that and records
 	where the waypoint is instead. That is sound because Arma documents the start
 	waypoint as an already completed one at the group's starting position, so it
 	stays where it is, while an order at index 0 would have to lie within a metre
