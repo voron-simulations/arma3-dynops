@@ -11,3 +11,5 @@ Mission generation framework for ArmA 3. Aims to provide a set of scripts/module
 - **Mission template** - `DynOps_Tanoa`, a coop mission for up to 8 CTRG players in which CSAT holds Tanoa's towns, airfields and bases and Syndikat the countryside. The release archive has it packed under `mpmissions`; copy or link the PBO into the server's own `mpmissions` folder. Players need Apex, but not this mod.
 
 Design decisions are recorded in [`adr/`](adr/).
+
+Benchmarks are in [`benches/`](benches/), are recorded in [rafn](https://github.com/voron-software/rafn) on every push to `main`, and run on pull requests labelled `benchmarks`.
