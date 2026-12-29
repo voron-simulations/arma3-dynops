@@ -18,6 +18,9 @@ private _target = _objective get "target";
 // Deleted rather than killed, so there is no way left to complete it.
 if (isNull _target) exitWith { "CANCELED" };
 
+// Normally the Killed handler was faster, but it does not run here if the target
+// has moved to another machine, such as a headless client.
+//
 // Before the ownership check: taking the location by killing the target should
 // count as success.
 if ((_objective get "type") != "INTEL" && { !alive _target }) exitWith { "SUCCEEDED" };

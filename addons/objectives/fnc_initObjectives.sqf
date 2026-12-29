@@ -63,14 +63,18 @@ GVAR(Settings) = createHashMapFromArray [
 	["types", _types],
 	["enemySides", _enemySides],
 	["deliveryMarker", _deliveryMarker],
-	// SQF prints larger numbers in scientific notation, which the extension
-	// cannot parse as an integer.
-	["seed", (floor abs _seed) mod 1000000]
+	// Numbers lose precision when SQF prints them for the extension, from the
+	// seventh digit on. With a larger seed, consecutive picks would share one.
+	["seed", (floor abs _seed) mod 100000]
 ];
 GVAR(PickCount) = 0;
 GVAR(PreviousType) = "";
 GVAR(NextPickTime) = 0;
 GVAR(IsIdle) = false;
+// The objective being prepared: [location, type, preload deadline], or [].
+GVAR(Pending) = [];
+// Positions of locations where spawning failed since the last success.
+GVAR(FailedPositions) = [];
 
 [DynOps_fnc_tickObjectives, TICK_SECONDS] call CBA_fnc_addPerFrameHandler;
 

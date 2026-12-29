@@ -14,6 +14,9 @@ class CfgFunctions {
             PATHTO_FNC(spawnHvt);
             PATHTO_FNC(spawnAsset);
             PATHTO_FNC(resolveDeliveries);
+            PATHTO_FNC(updateLaptops);
+            PATHTO_FNC(locationArea);
+            PATHTO_FNC(distanceToLocation);
         };
     };
 };

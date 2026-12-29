@@ -2,8 +2,8 @@
 	Spawns the target of an "INTEL" objective: a laptop on a table, hacked the
 	way the intel addon does it and delivered to DynOps_fnc_resolveDeliveries.
 
-	A laptop rather than a document on the ground, because it can be hacked
-	again: if the player carrying the data is lost, the objective is not.
+	A laptop rather than a document on the ground, because it can hand out the
+	data again: if the player carrying it is lost, the objective is not.
 
 	Params:
 		0: HashMap - the location
@@ -31,6 +31,9 @@ _laptop setPosASL (_table modelToWorldWorld [0, 0, (boundingBoxReal _table) # 1 
 _table enableSimulationGlobal false;
 _laptop enableSimulationGlobal false;
 
+// One drive for this objective; DynOps_fnc_updateLaptops offers another if it is
+// lost. Set first, as the action offers unlimited drives without it.
+_laptop setVariable [QEGVAR(intel,DrivesLeft), 1, true];
 _laptop call DynOps_fnc_initLaptop;
 
 [_laptop, [_laptop, _table], grpNull];

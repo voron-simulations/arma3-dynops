@@ -5,8 +5,9 @@
     "Hack", // Title of the action
     "\a3\ui_f\data\IGUI\Cfg\holdactions\holdAction_hack_ca.paa", // Idle icon shown on screen
     "\a3\ui_f\data\IGUI\Cfg\holdactions\holdAction_hack_ca.paa", // Progress icon shown on screen
-    "_this distance _target < 3", // Condition for the action to be shown
-    "_caller distance _target < 3", // Condition for the action to progress
+    // DrivesLeft limits how many drives the laptop hands out; it is unlimited unless the variable is set.
+    "_this distance _target < 3 && { _target getVariable ['dynops_intel_DrivesLeft', 1] > 0 }", // Condition for the action to be shown
+    "_caller distance _target < 3 && { _target getVariable ['dynops_intel_DrivesLeft', 1] > 0 }", // Condition for the action to progress
     {
         player setPos (_target getRelPos [0.5, 0]);
         player setDir (180 + direction _target);
@@ -16,6 +17,8 @@
     }, // Code executed when action starts
     {}, // Code executed on every progress tick
     { 
+        private _drivesLeft = _target getVariable QGVAR(DrivesLeft);
+        if (!isNil "_drivesLeft") then { _target setVariable [QGVAR(DrivesLeft), _drivesLeft - 1, true]; };
         _caller addMagazineGlobal "FlashDisk"; 
         // A variable, because this runs on the player's machine, where neither this mod nor CBA may be loaded.
         _target setVariable [QGVAR(IsHacked), true, true];

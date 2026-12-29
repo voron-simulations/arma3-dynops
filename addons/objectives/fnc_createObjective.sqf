@@ -11,6 +11,7 @@
 		"location" - HashMap, the location as in DynOps_locations_Locations
 		"state" - STRING, "ACTIVE", "SUCCEEDED" or "CANCELED"; changed only by
 			DynOps_fnc_endObjective
+		"endTime" - NUMBER, mission time it ended; missing while "ACTIVE"
 		"target" - OBJECT to destroy, kill or hack
 		"entities" - ARRAY of OBJECT, everything spawned, target included
 		"group" - GROUP spawned, or grpNull
@@ -31,10 +32,7 @@ private _spawned = switch (_type) do {
 	case "INTEL": { [_location] call DynOps_fnc_spawnIntel };
 	default { [] };
 };
-if (_spawned isEqualTo []) exitWith {
-	WARNING_2("Could not spawn a %1 objective at %2",_type,_location get "pos");
-	false
-};
+if (_spawned isEqualTo []) exitWith { false };
 _spawned params ["_target", "_entities", "_group"];
 
 // PickCount grows with every attempt, so it never names two objectives.
@@ -48,6 +46,16 @@ private _objective = createHashMapFromArray [
 	["entities", _entities],
 	["group", _group]
 ];
+
+if (_type != "INTEL") then {
+	// Ends the objective at once: by the next check the wreck or body may have
+	// been removed, which would look like a deleted target and cancel it.
+	_target setVariable [QGVAR(Objective), _objective];
+	_target addEventHandler ["Killed", {
+		params ["_unit"];
+		[_unit getVariable QGVAR(Objective), "SUCCEEDED"] call DynOps_fnc_endObjective;
+	}];
+};
 
 private _place = _location getOrDefault ["name", "the marked area"];
 private _texts = switch (_type) do {

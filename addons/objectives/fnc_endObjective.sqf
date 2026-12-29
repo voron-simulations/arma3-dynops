@@ -14,6 +14,11 @@ if ((_objective get "state") != "ACTIVE" || { !(_outcome in ["SUCCEEDED", "CANCE
 
 private _id = _objective get "id";
 _objective set ["state", _outcome];
+_objective set ["endTime", time];
+if ((_objective get "type") == "INTEL") then {
+	// A drive from it could only be used for some other objective.
+	(_objective get "target") setVariable [QEGVAR(intel,DrivesLeft), 0, true];
+};
 [_id, _outcome] call BIS_fnc_taskSetState;
 // Has no effect for objectives that never had a marker.
 deleteMarker _id;

@@ -36,7 +36,7 @@ Set these in `initServer.sqf`. Only the first is required.
 | `dynops_objectives_types` | `["DESTROY", "HVT", "INTEL"]` | kinds that may be chosen |
 | `dynops_objectives_enemySides` | `["EAST", "GUER"]` | owners whose locations are used; `WEST` is not accepted |
 | `dynops_objectives_deliveryMarker` | `"dynops_objectives_delivery"` | marker that intel is brought to |
-| `dynops_objectives_seed` | `0` | varies the sequence of choices |
+| `dynops_objectives_seed` | `0` | varies the sequence of choices; only the last five digits count |
 
 ```sqf
 dynops_objectives_enabled = true;
@@ -58,7 +58,7 @@ Only the server needs this mod. Players can join without it, and without CBA.
 | choosing, spawning, checking and cleaning up | server | ordinary vanilla objects and units |
 | tasks and their notifications | server calls `BIS_fnc_taskCreate` and `BIS_fnc_taskSetState` | the vanilla task framework, which also updates players who join later |
 | search areas | server | global markers |
-| hacking the laptop | the player's client, as code the server sends with the vanilla `BIS_fnc_holdActionAdd`, also to players who join later | the drive goes into the player's inventory; a public variable on the laptop tells the server |
+| hacking the laptop | the player's client, as code the server sends with the vanilla `BIS_fnc_holdActionAdd`, also to players who join later | the drive goes into the player's inventory; public variables on the laptop tell the server, and tell the clients whether a drive is available |
 | delivery | server, by looking for living BLUFOR players with a flash drive at the marker | the drive disappears and the task succeeds |
 
 A mission that restricts `CfgRemoteExec` must still allow `playMove` and
@@ -68,26 +68,45 @@ A mission that restricts `CfgRemoteExec` must still allow `playMove` and
 
 Objectives start once population has finished and a BLUFOR player is alive on
 the server. Every five seconds the server checks the active ones, removes old
-leftovers and starts at most one new objective. If no location is suitable it
-logs that once and tries again every 30 seconds.
+leftovers and starts at most one new objective.
+
+Starting one takes a few checks: the location is chosen, the engine preloads its
+surroundings, for up to a minute, and then a free position in it is searched. The
+position is at least 300 m from every player at that moment; a bodyguard stands a
+few metres around it. If nothing can be spawned, the next check tries another
+location. When none is left, that is logged once and everything is tried again
+after 30 seconds.
 
 An objective is `ACTIVE` until it becomes either `SUCCEEDED` or `CANCELED`, and
-then never changes again. It is canceled when its target is deleted rather than
-destroyed, or when its location's `owner` is no longer an enemy side.
+then never changes again. A destroyed asset or killed officer counts at once,
+however quickly the game removes the wreck. An objective is canceled when its
+target is deleted rather than destroyed, or when its location's `owner` is no
+longer an enemy side.
 
 What an ended objective spawned stays until no player is within 1000 m of any
-of it. Until then its location is not used again.
+of it, and for at least a minute. Then it is deleted together with the finished
+task, which disappears from the players' task list. Until then the location is
+not used again.
 
-For intel, a hacked laptop can be hacked again, so losing the player who carries
-the flash drive does not lose the objective. Flash drives do not record where
-they came from: each one delivered completes the oldest active intel objective
-whose laptop has been hacked, and earns BLUFOR its intel points. Drives are only
-taken while such an objective exists.
+A laptop hands out one flash drive. It offers another while its objective is
+active and the living BLUFOR players hold fewer drives than there are active
+objectives with a hacked laptop, so losing the player who carries the drive does
+not lose the objective.
+
+Flash drives do not record where they came from: each one delivered completes the
+oldest active intel objective whose laptop has been hacked, and earns BLUFOR its
+intel points. Drives are only taken while such an objective exists. A spare drive
+therefore still completes a later objective as soon as its laptop is hacked. Spares
+come from a canceled objective, from a drive that was dropped or left on a body,
+replaced, and then picked up again, from elsewhere in the mission, or from two
+players finishing the same hack at the same moment.
 
 The bodyguard is an ordinary group without waypoints. It is listed in
 `DynOps_population_Groups` and tagged like [population's own
 groups](../addons/population/README.md#mission-setup), so Zeus or any other
-controller can give it orders.
+controller can give it orders. Once one has, by adding a waypoint, the survivors
+are not deleted when the objective is cleaned up and stay in that list. The same
+goes for a group with the variable `dynops_population_Released`.
 
 ## Extension protocol
 
@@ -111,8 +130,9 @@ class,military,airport,occupied,distance
 
 - `class`: the `classIndex` of `locations:page`.
 - `military`, `airport`, `occupied`: `0` or `1`. Occupied means the location
-  still has an objective or the leftovers of one.
-- `distance`: metres to the nearest player, finite and not negative.
+  has an objective or the leftovers of one, or that spawning there just failed.
+- `distance`: metres from the nearest player to the edge of the location's box, 0
+  inside it; finite and not negative.
 
 ```sqf
 private _lines = ["2,0,0,0,1500", "3,1,0,0,2600"] joinString endl;
@@ -176,7 +196,9 @@ broken: a second objective in the same place, and one appearing in front of them
 ### Why the nearest player, not the players' centre
 
 The centre of a split team can be far from everyone, so it cannot tell whether a
-spawn would be seen. Beyond the comfortable band the score falls exponentially,
+spawn would be seen. The distance is taken to the location's box rather than to
+its centre, because the target can be anywhere in the box and a town's corners can
+be 400 m from its centre. Beyond the comfortable band the score falls exponentially,
 since the number of locations grows with distance and would outweigh a gentler
 decay.
 
@@ -186,7 +208,9 @@ mission.
 ### Why objectives are polled
 
 Cancellation (a deleted target, a changed owner) raises no single event, and
-polling treats a target that moved to a headless client like a local one. One
+polling treats a target that moved to a headless client like a local one. Kills
+are also reported by an event, because a wreck that is removed between two checks
+would look like a deleted target. One
 function decides the state without changing anything, and another is the only one
 to write it, and only while it is `ACTIVE`. An objective therefore cannot be both
 active and completed, or end twice.
@@ -198,13 +222,16 @@ never deletes a group from it, so adding to it is safe. Objectives remove their
 own group on cleanup. If something else deletes the group, the objective is
 canceled like any other whose target vanished.
 
+Groups that got orders from outside are kept because somebody else, such as a Zeus,
+is using them by then, and their units would vanish in the middle of it.
+
 The bodyguard has no waypoints. Any added in code must be named
 `dynops_population`, or population takes them for orders from outside.
 
 ### Why intel is a laptop
 
 A document lying on the ground would be gone with the player who carries it, and
-the objective could not be completed. A laptop can be hacked again.
+the objective could not be completed. A laptop can hand out another drive.
 
 ### Why not `DynOps_fnc_deliverIntel`
 
@@ -217,6 +244,8 @@ trigger, so intel objectives that nobody could finish are never started.
 
 It would identify each delivery exactly, but needs item configs that every client
 would have to load.
+
+Without identity, drives can only be counted, which is why spares keep some value.
 
 ### Why objectives are off by default
 

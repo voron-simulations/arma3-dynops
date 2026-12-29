@@ -34,10 +34,7 @@ private _guardUnits = [];
 		};
 	} forEach ("true" configClasses (_x >> _faction >> "Infantry"));
 } forEach ("true" configClasses (configFile >> "CfgGroups"));
-if (isNull _guards) exitWith {
-	WARNING_1("Faction %1 has no infantry group to guard a commander",_faction);
-	[]
-};
+if (isNull _guards) exitWith { [] };
 
 private _pos = [_location, getText (_guardUnits # 0 >> "vehicle")] call DynOps_fnc_findSpawnPosition;
 if (_pos isEqualTo []) exitWith { [] };
@@ -45,10 +42,11 @@ if (_pos isEqualTo []) exitWith { [] };
 private _group = [_pos, _side, _guards] call BIS_fnc_spawnGroup;
 if (isNull _group) exitWith { [] };
 
+private _target = leader _group;
 private _officers = _factionData getOrDefault ["Soldier_Officer", []];
 if (_officers isNotEqualTo []) then {
-	private _officer = _group createUnit [_officers # 0, _pos, [], 3, "NONE"];
-	_group selectLeader _officer;
+	_target = _group createUnit [_officers # 0, _pos, [], 3, "NONE"];
+	_group selectLeader _target;
 };
 _group setBehaviour "SAFE";
 _group deleteGroupWhenEmpty true;
@@ -60,4 +58,4 @@ _group setVariable [QEGVAR(population,Location), _location];
 _group setVariable [QEGVAR(population,Faction), _faction];
 EGVAR(population,Groups) pushBack _group;
 
-[leader _group, units _group, _group];
+[_target, units _group, _group];

@@ -10,7 +10,8 @@ use anyhow::{Context as _, bail, ensure};
 use std::str::FromStr;
 
 /// Closer than this to a player a location is never picked: its entities would
-/// appear in plain sight.
+/// appear in plain sight. Same as `MIN_PLAYER_DISTANCE` in `addons/objectives`,
+/// which checks the final spawn position.
 pub const MIN_DISTANCE: f64 = 300.0;
 /// From here to [`FAR_DISTANCE`] distance does not matter.
 pub const NEAR_DISTANCE: f64 = 1000.0;
@@ -64,7 +65,8 @@ impl FromIterator<Kind> for KindSet {
     }
 }
 
-/// Metres to the nearest player. Only finite, non-negative values exist, so
+/// Metres from the nearest player to the edge of a location's box, 0 inside it.
+/// Not to its centre: a target may be placed anywhere in the box. Only finite, non-negative values exist, so
 /// the scoring never has to consider NaN.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Distance(f64);
@@ -81,7 +83,8 @@ pub struct Candidate {
     pub class: LocationClass,
     pub military: bool,
     pub airport: bool,
-    /// An objective is active here, or its leftovers are not cleaned up yet.
+    /// Not available: an objective is active here, its leftovers are not cleaned
+    /// up yet, or spawning one just failed.
     pub occupied: bool,
     pub distance: Distance,
 }

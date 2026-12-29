@@ -18,17 +18,16 @@ private _locations = EGVAR(locations,Locations) select { (_x getOrDefault ["owne
 if (_locations isEqualTo []) exitWith { [] };
 
 // Compared by position: comparing the HashMaps would compare all their contents.
-private _occupied = GVAR(Objectives) apply { (_x get "location") get "pos" };
+private _unavailable = (GVAR(Objectives) apply { (_x get "location") get "pos" }) + GVAR(FailedPositions);
 
 private _lines = _locations apply {
-	private _pos = _x get "pos";
 	format [
 		"%1,%2,%3,%4,%5",
 		_x get "class",
 		parseNumber (_x getOrDefault ["isMilitary", false]),
 		parseNumber (_x getOrDefault ["isAirport", false]),
-		parseNumber (_pos in _occupied),
-		round selectMin (_team apply { _x distance2D _pos })
+		parseNumber ((_x get "pos") in _unavailable),
+		floor ([_x, _team] call DynOps_fnc_distanceToLocation)
 	]
 };
 
