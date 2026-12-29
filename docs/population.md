@@ -191,6 +191,8 @@ Limits:
 - Orders that leave no waypoint, such as `doMove`, do not release a group.
 - Editing a waypoint DynOps placed does not either: moved elsewhere, it still
   has DynOps' name.
+- A mod that inserts its own temporary waypoints on populated groups releases
+  them, even if it means to let the group resume its route afterwards.
 - A released group is simulated for the rest of the mission, so a commander who
   orders every group gives up the savings.
 - Release assumes that groups stay local to the server. Groups moved to a
