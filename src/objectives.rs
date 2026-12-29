@@ -2,7 +2,7 @@
 //!
 //! Pure logic behind the `objectives:pick` extension command. SQF describes
 //! the enemy-held locations and the extension answers with one location and
-//! one objective kind. See adr/0004-dynamic-objectives.md for the design.
+//! one objective kind. See docs/objectives.md for the design.
 
 use crate::locations::LocationClass;
 use crate::rng::Rng;

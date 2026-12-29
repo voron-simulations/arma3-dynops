@@ -3,9 +3,9 @@
 Gives BLUFOR players something to do on a populated map: a fixed number of
 objectives is active at a time, each at an enemy-owned location, and a new one
 starts whenever one ends. The extension chooses the location and the kind of
-objective; SQF collects the facts, spawns the result and watches it. See
-[`adr/0004-dynamic-objectives.md`](../adr/0004-dynamic-objectives.md) for the
-design, and [Ownership](locations.md#ownership) for who owns a location.
+objective; SQF collects the facts, spawns the result and watches it. Locations
+and their owners come from [location detection](locations.md#ownership), the
+enemies around them from [population](population.md).
 
 ## Kinds of objective
 
@@ -141,3 +141,84 @@ suitability 0.
 | destroy | 2 | 3 | 4 | 2 | 1 | +4 | +2 |
 | HVT | 0 | 1 | 2 | 4 | 4 | +6 | +2 |
 | intel | 1 | 1 | 2 | 3 | 3 | +4 | +2 |
+
+## Why it works this way
+
+### Why one stateless command, not a session
+
+`callExtension` caps what a call returns at 10240 bytes, but [not what is sent to
+it](https://community.bistudio.com/wiki/callExtension). One line per location is
+about 6 KB for Tanoa's 417 locations and 15 KB for Altis' 1106, and the answer is
+a few bytes, so there is nothing to chunk.
+
+A session would also be harmful. Objectives are chosen while the mission is being
+played, and sharing the one session slot would let a pick destroy a `locations:*`
+or `population:*` session in progress, for example one started from the debug
+console by the location marker tool.
+
+### Why the extension gets facts, not weights
+
+Population sends one finished weight per location. Here the weight also depends on
+the kind of objective, and that relation is what needs tuning and tests that run
+without the game. Filtering by owner stays in SQF, next to the ownership data.
+
+### Why the kind is drawn first
+
+Drawing kind and location from one pool would tie the mix of objectives to the
+map. Most locations are farms, where an officer has no business, so officers would
+be rare.
+
+Avoiding the previous kind is a preference, not a rule, because a repeated
+objective is better than none. For the same reason distant locations are unlikely
+rather than impossible. The two hard limits are the ones players would see as
+broken: a second objective in the same place, and one appearing in front of them.
+
+### Why the nearest player, not the players' centre
+
+The centre of a split team can be far from everyone, so it cannot tell whether a
+spawn would be seen. Beyond the comfortable band the score falls exponentially,
+since the number of locations grows with distance and would outweigh a gentler
+decay.
+
+Because picks depend on where the players are, a seed does not replay a whole
+mission.
+
+### Why objectives are polled
+
+Cancellation (a deleted target, a changed owner) raises no single event, and
+polling treats a target that moved to a headless client like a local one. One
+function decides the state without changing anything, and another is the only one
+to write it, and only while it is `ACTIVE`. An objective therefore cannot be both
+active and completed, or end twice.
+
+### Why the bodyguard is in population's list
+
+Population assigns `DynOps_population_Groups` once, before objectives start, and
+never deletes a group from it, so adding to it is safe. Objectives remove their
+own group on cleanup. If something else deletes the group, the objective is
+canceled like any other whose target vanished.
+
+The bodyguard has no waypoints. Any added in code must be named
+`dynops_population`, or population takes them for orders from outside.
+
+### Why intel is a laptop
+
+A document lying on the ground would be gone with the player who carries it, and
+the objective could not be completed. A laptop can be hacked again.
+
+### Why not `DynOps_fnc_deliverIntel`
+
+The intel addon's own delivery has to be called on the player's machine and shows
+a notification defined in this mod's config, so it needs the mod there. A marker
+checked by the server does not. Its absence can also be detected, unlike that of a
+trigger, so intel objectives that nobody could finish are never started.
+
+### Why not a different item per laptop
+
+It would identify each delivery exactly, but needs item configs that every client
+would have to load.
+
+### Why objectives are off by default
+
+Every location belongs to EAST unless the mission says otherwise, so an addon that
+started by itself would put tasks into every mission that loads it.
