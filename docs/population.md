@@ -165,9 +165,64 @@ Mission-maker setup (budgets, seed, owner markers, in-game cost checks) is in
 
 | Function | Role |
 |---|---|
-| `fnc_assignOwners` (`addons/locations/`) | Sets the `owner` side of every location: `dynops_locations_defaultOwner` first, then `dynops_owner_<SIDE>` editor markers override. Mirrored on the `Location` object as `dynops_locations_Owner`. |
+| `fnc_assignOwners` (`addons/locations/`) | Sets the `owner` side of every location, see [`docs/locations.md`](locations.md#ownership). Mirrored on the `Location` object as `dynops_locations_Owner`. |
 | `fnc_locationWeight` | The weight sent with `population:addLocations`: class base weight (Farm 1, Hamlet 2, Village 4, Town 8, City 16), x3 if `isMilitary`, x2 if `isAirport`. |
 | `fnc_groupCost` | A CfgGroups group's cost: the sum of its members' `CfgDynOpsCosts` entries by `BIS_fnc_objectType` category, falling back to the `default` entry. |
 | `fnc_initPopulation` (`addons/population/`) | Orchestrator, server-only: groups `dynops_population_budgets` by the faction's side and calls `fnc_populateSide` for each side that owns locations. Publishes `GVAR(Groups)`. |
 | `fnc_populateSide` | One side's run: builds the side-wide catalogue (each group tagged with its faction index and cost), drives the `population:*` protocol once, pages the assignments back and spawns each via `fnc_populateLocation`. |
-| `fnc_populateLocation` | Spawns each group assigned to one location with `BIS_fnc_spawnGroup`: garrisons it in building positions while the location has 4 or more still free, else gives it a cycling patrol inside the location. Free positions are tracked per location (`garrisonSlots` on the location HashMap) and shared by every group assigned there. |
+| `fnc_populateLocation` | Spawns each group assigned to one location with `BIS_fnc_spawnGroup`: garrisons it in building positions while the location has 4 or more still free, else gives it a cycling patrol inside the location. Free positions are tracked per location (`garrisonSlots` on the location HashMap) and shared by every group assigned there. Names the group's waypoints and opts it in to Dynamic Simulation. |
+| `fnc_releaseOrderedGroups` | Runs every 5 seconds after population: finds groups that have a waypoint DynOps did not place and passes them to `fnc_releaseGroup`. |
+| `fnc_releaseGroup` | Hands a group over for good, see [below](#frozen-and-released-groups). |
+| `fnc_initDynamicSimulation` (`addons/dynsim/`) | Switches Arma's Dynamic Simulation on and sets the distance within which groups wake up. |
+
+## Frozen and released groups
+
+Populated groups are frozen by Arma's Dynamic Simulation while no player or
+enemy is near them. They still exist, and can be listed and given orders.
+
+A populated group belongs to DynOps until it has a waypoint that DynOps did not
+place. Within 5 seconds of that, whoever placed it, the group can move again, is
+no longer frozen at a distance, has lost the waypoints DynOps gave it, and
+carries `dynops_population_Released = true`. Code in DynOps that gives tasks to
+populated groups must leave such a group alone.
+
+Limits:
+
+- Orders that leave no waypoint, such as `doMove`, do not release a group.
+- Editing a waypoint DynOps placed does not either: moved elsewhere, it still
+  has DynOps' name.
+- A mod that inserts its own temporary waypoints on populated groups releases
+  them, even if it means to let the group resume its route afterwards.
+- A released group is simulated for the rest of the mission, so a commander who
+  orders every group gives up the savings.
+- Release assumes that groups stay local to the server. Groups moved to a
+  headless client would need it to run there.
+
+### Why Dynamic Simulation
+
+Hundreds of AI are only affordable if those far from the players are frozen.
+Groups wake within 1000 m by default, twice Arma's own default, which is within
+sight and rifle range in open country. The mission variable
+`dynops_dynsim_groupDistance` overrides it. Units placed by the mission maker
+are not opted in.
+
+### Why waypoint names
+
+DynOps names every waypoint it places, so any other name is somebody else's
+order, whether that is Zeus, a commander mod or a mission script. DynOps' own
+waypoints go on release because a cycling patrol would never get to an order
+appended behind it.
+
+Release is permanent because DynOps cannot tell a finished order from one whose
+next leg is still to come, and a group that went back to its garrison would be
+fighting its commander.
+
+### Why not another mechanism
+
+- **An event instead of polling.** Arma has none for an added waypoint. The one
+  for Zeus placing a waypoint covers Zeus only.
+- **Comparing with a recorded list of waypoints.** The list would have to be
+  kept in step with everything that may legitimately touch a waypoint. A name
+  travels with the waypoint itself.
+- **A function other mods call to take a group over.** They would have to know
+  about DynOps, and Zeus and existing scripts do not.

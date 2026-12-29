@@ -8,7 +8,7 @@ author = "Kozak"
 url = "https://github.com/DarkWanderer/DynamicOperations"
 
 [files]
-include = ["*.dll", "*.so", "README.md"]
+include = ["*.dll", "*.so", "README.md", "mpmissions/*.pbo"]
 
 key_name = "{{prefix}}_{{version}}"
 authority = "{{prefix}}_{{version}}-{{git \"id 8\"}}"

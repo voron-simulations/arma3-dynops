@@ -7,6 +7,9 @@ if (!isMultiplayer || isServer) then {
 	// rather than relying on callback order.
 	[
 		{ time > 0 && { !isNil QEGVAR(locations,Locations) } },
-		{ call DynOps_fnc_initPopulation; }
+		{
+			call DynOps_fnc_initPopulation;
+			[{ call DynOps_fnc_releaseOrderedGroups; }, ORDER_CHECK_INTERVAL] call CBA_fnc_addPerFrameHandler;
+		}
 	] call CBA_fnc_waitUntilAndExecute;
 };

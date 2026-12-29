@@ -22,7 +22,7 @@ GVAR(EnterableBuildings) = call DynOps_fnc_collectBuildings;
 INFO_1("Collected %1 enterable buildings",count GVAR(EnterableBuildings));
 
 private _locations = [GVAR(EnterableBuildings)] call DynOps_fnc_detectLocations;
-_locations = [_locations] call DynOps_fnc_annotateLocations;
+_locations = [_locations, GVAR(EnterableBuildings)] call DynOps_fnc_annotateLocations;
 // Before createLocationObjects so the owner is mirrored onto the Location objects.
 _locations = [_locations] call DynOps_fnc_assignOwners;
 GVAR(Locations) = _locations;
