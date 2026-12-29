@@ -7,6 +7,9 @@ class CfgFunctions {
             PATHTO_FNC(populateLocation);
             PATHTO_FNC(locationWeight);
             PATHTO_FNC(groupCost);
+            PATHTO_FNC(releaseOrderedGroups);
+            PATHTO_FNC(releaseGroup);
+            PATHTO_FNC(isOwnWaypoint);
         };
     };
 };

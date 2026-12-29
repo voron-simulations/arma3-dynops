@@ -1,42 +1,54 @@
 /*
-	Computes a bounding square for every airfield on the current map: the main
+	Computes the ground each airfield on the current map takes up: the main
 	airport (cfgWorlds >> worldName) plus each class under its SecondaryAirports.
 
-	Each square is centred on the bounding box of the airfield's ILS taxi points
-	(ilsTaxiIn + ilsTaxiOff). sizeX and sizeY are both the larger span (max - min)
-	of that box, scaled by 1.2 to cover the apron.
+	The area is the smallest rectangle along the runway (ilsDirection) that
+	holds the taxi points (ilsTaxiIn + ilsTaxiOff), widened by a margin for the
+	aprons and hangars beside them. An airfield without taxi points is logged and
+	left out, because nothing else in its config tells how large it is.
 
-	Returns: ARRAY of [[x, y], [sizeX, sizeY]] - one entry per airfield, with
-		[x, y] the centre of the taxi-point bounding box
+	Returns: ARRAY of [[x, y], a, b, dir, true] - one area per airfield, as inArea
+		takes it
 */
-private _configItems = "true" configClasses (configFile >> "cfgWorlds" >> worldName >> "SecondaryAirports");
-_configItems pushBack (configFile >> "cfgWorlds" >> worldName);
+#include "script_component.hpp"
 
-private _airfields = [];
+// Enough to reach at least one building at every airfield of the maps in data/;
+// at 50 m, those of Altis and Stratis are partly missed.
+private _margin = 100;
 
+private _world = configFile >> "cfgWorlds" >> worldName;
+private _configs = ("true" configClasses (_world >> "SecondaryAirports")) + [_world];
+
+private _areas = [];
 {
-	private _pos = getArray (_x >> "ilsPosition");
-	private _dir = getArray (_x >> "ilsDirection");
-	private _taxi_points = getArray (_x >> "ilsTaxiIn");
-	_taxi_points append getArray (_x >> "ilsTaxiOff");
-	
-	private _min_x = worldSize;	
-	private _max_x = 0;
-	private _min_y = worldSize;
-	private _max_y = 0;
+	private _taxi = getArray (_x >> "ilsTaxiIn") + getArray (_x >> "ilsTaxiOff");
+	if (count _taxi < 2) then {
+		WARNING_1("Ignoring airfield %1: it has no taxi points",configName _x);
+	} else {
+		// ilsDirection is [x, up, y].
+		getArray (_x >> "ilsDirection") params [["_east", 0], "", ["_north", 1]];
+		private _dir = _east atan2 _north;
 
-	for "_i" from 0 to (count _taxi_points - 1) step 2 do {
-		_min_x = _min_x min (_taxi_points select _i);
-		_max_x = _max_x max (_taxi_points select _i);
-		_min_y = _min_y min (_taxi_points select (_i + 1));
-		_max_y = _max_y max (_taxi_points select (_i + 1));
+		// Coordinates of the taxi points across and along the runway.
+		private _across = [];
+		private _along = [];
+		for "_i" from 0 to (count _taxi - 2) step 2 do {
+			private _pointX = _taxi select _i;
+			private _pointY = _taxi select (_i + 1);
+			_across pushBack (_pointX * cos _dir - _pointY * sin _dir);
+			_along pushBack (_pointX * sin _dir + _pointY * cos _dir);
+		};
+
+		private _midAcross = (selectMin _across + selectMax _across) / 2;
+		private _midAlong = (selectMin _along + selectMax _along) / 2;
+		_areas pushBack [
+			[_midAcross * cos _dir + _midAlong * sin _dir, _midAlong * cos _dir - _midAcross * sin _dir],
+			(selectMax _across - selectMin _across) / 2 + _margin,
+			(selectMax _along - selectMin _along) / 2 + _margin,
+			_dir,
+			true
+		];
 	};
+} forEach _configs;
 
-	private _pos_x = (_max_x + _min_x) / 2;
-	private _pos_y = (_max_y + _min_y) / 2;
-	private _size = (_max_x - _min_x) max (_max_y - _min_y);
-
-	_airfields pushBack [[_pos_x,_pos_y],[_size * 1.2, _size * 1.2]];
-} forEach _configItems;
-
-_airfields;
+_areas;

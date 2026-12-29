@@ -65,8 +65,8 @@ count from `locations:detect`.
 |---|---|
 | `fnc_collectBuildings` | The one building scan (`nearestTerrainObjects` + `BIS_fnc_isBuildingEnterable`). Called once per pipeline run and threaded through, rather than re-scanned by every downstream function. |
 | `fnc_detectLocations` | Drives the chunked protocol above: `begin`, batched `add` (400 buildings/chunk), `detect`, `page` to exhaustion, `end`. Returns an array of hashmaps (`pos`, `a`, `b`, `dir`, `buildings`, `class`). |
-| `fnc_annotateLocations` | Enriches each detection in place with `name`/`type` (adopted from a real map-config location if its position falls inside the detection's OBB, else synthesised from class + `BIS_fnc_locationDescription`), `isAirport`, `isMilitary`, `hasHospital`. |
-| `fnc_assignOwners` | Sets the `owner` key on every location (`"WEST"`, `"EAST"`, `"GUER"` or `""` for unowned): the mission variable `dynops_locations_defaultOwner` (default `"EAST"`) first, then `dynops_owner_<SIDE>*` editor markers override it for every location whose centre is inside the marker. See [Ownership](#ownership). |
+| `fnc_annotateLocations` | Enriches each detection in place with `name`/`type` (adopted from a real map-config location if its position falls inside the detection's OBB, else synthesised from class + `BIS_fnc_locationDescription`), `isAirport`, `isMilitary`, `hasHospital`. The first two mean that at least a tenth of the location's buildings stand on an airfield or a military site. |
+| `fnc_assignOwners` | Sets the `owner` key on every location (`"WEST"`, `"EAST"`, `"GUER"` or `""` for unowned) from the default owner, the ownership rules and the owner markers. See [Ownership](#ownership). |
 | `fnc_createLocationObjects` | Creates real Arma `Location` objects, gated by a minimum class (default `1`, Hamlet) -- 1106 locations on Altis, most of them 2-4 building farms, would slow down every `nearestLocations` call in the mission if all became real Locations. Mirrors each location's owner onto the object as the variable `dynops_locations_Owner`. |
 | `fnc_drawLocationMarkers` | Debug tool. Runs the full pipeline standalone and draws one `RECTANGLE` marker per location, coloured by class, labelled with name + building count. Clears its own previously-drawn markers first, so it's safe to re-run from the debug console. |
 | `fnc_initLocations` | Orchestrator: collects buildings once, runs detect + annotate + assign owners + create, and publishes `GVAR(EnterableBuildings)`, `GVAR(Locations)` (all detections, annotated), and `GVAR(LocationObjects)` (the gated real `Location`s). Called from `XEH_postInit.sqf`, server-guarded. |
@@ -87,8 +87,13 @@ Initial assignment, in `fnc_assignOwners`:
 
 1. Every location is owned by `dynops_locations_defaultOwner` (a side name,
    `"WEST"`, `"EAST"`, `"GUER"` or `"none"`; default `"EAST"`).
-2. Editor markers named `dynops_owner_<SIDE>` plus any suffix
-   (`dynops_owner_WEST_1`, `dynops_owner_none`) override it for every location
+2. The rules in `dynops_locations_ownerRules` override it by kind of location.
+   Each is `[[kind, ...], side]` and applies to a location that is any of the
+   kinds `Farm`, `Hamlet`, `Village`, `Town`, `City`, `military` or `airport`
+   (case-insensitive). On overlap the later rule wins. A rule with any invalid
+   part is logged and ignored as a whole. Default: no rules.
+3. Editor markers named `dynops_owner_<SIDE>` plus any suffix
+   (`dynops_owner_WEST_1`, `dynops_owner_none`) override both for every location
    whose centre is inside the marker. Use rectangle or ellipse markers. `<SIDE>`
    is case-insensitive and read up to the next `_`. Markers apply in name
    order, so on overlap the later name wins. A marker with an invalid side is
@@ -99,8 +104,53 @@ side's factions together over the locations that side owns, see
 [`addons/population/README.md`](../addons/population/README.md).
 
 `fnc_initLocations` runs once the mission clock has started (`time > 0`), after
-`init.sqf` and `initServer.sqf` have been launched, so the default can be set
-there.
+`init.sqf` and `initServer.sqf` have been launched, so the default and the rules
+can be set there.
+
+#### Why rules by kind
+
+A mission where one side holds the towns and bases and another the countryside
+would otherwise need a marker on nearly every settlement: Tanoa has 417
+detections. The principle is the same within and between the layers: the later
+one wins.
+
+A rule with a misspelt kind or side is ignored as a whole, because applying its
+valid part would give a map that is almost right, which is harder to notice than
+one that is plainly wrong.
+
+#### Why not first match wins
+
+It is common in firewalls, but on overlapping markers the later one wins, and
+two conventions in one feature invite mistakes.
+
+#### Why not in the extension
+
+Decisions normally live in the extension
+([`adr/0001`](../adr/0001-location-detection.md)). Here each location is looked
+up on its own in a short list, with nothing to tune, and the layers around the
+rules are SQF. A session command would mean more marshalling than logic.
+
+### Why airfields and bases match by buildings
+
+A location is `isAirport` or `isMilitary` if at least a tenth of its buildings
+stand on the site. Asking for the site's centre to lie in the location's box
+fails for all five airfields of Tanoa: the centre is open ground, and detections
+are clusters of buildings.
+
+The ground of an airfield is a rectangle along the runway around its taxi
+points, 100 m wider on every side to take in aprons and hangars. That of a
+military site is the size and direction its map location has in the config, which
+is the extent of the label and only roughly that of the base.
+
+The tenth keeps out a town that merely borders on a site: Telos on Altis has 3
+of its 155 buildings within a military area, and would otherwise get the weight
+of a base and fall under every rule for `military`. The price is that a base
+inside a large settlement goes unrecognised, as at the airfield of Stratis. An
+airfield without taxi points in its config is logged and ignored.
+
+Military sites are recognised by the class name of the map location as well as
+by its displayed text, which is localised and need not say "military": Tanoa's
+`MilitaryBase01` is displayed as "training base".
 
 ### Usage
 

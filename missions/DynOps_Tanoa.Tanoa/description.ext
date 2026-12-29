@@ -1,0 +1,18 @@
+onLoadName = "DynOps Tanoa";
+onLoadMission = "A CTRG team ashore on an island held by CSAT and Syndikat.";
+author = "Voron Simulations";
+
+class Header {
+    gameType = Coop;
+    minPlayers = 1;
+    maxPlayers = 8;
+};
+
+// Empty slots stay empty: an AI team mate left at the start would keep the
+// groups around it awake while nobody is there.
+disabledAI = 1;
+
+// "BASE": at the respawn_west marker.
+respawn = 3;
+respawnDelay = 15;
+respawnOnStart = -1;

@@ -23,7 +23,7 @@ private _classColors = ["ColorYellow", "ColorOrange", "ColorRed", "ColorPink", "
 
 private _buildings = call DynOps_fnc_collectBuildings;
 private _locations = [_buildings] call DynOps_fnc_detectLocations;
-_locations = [_locations] call DynOps_fnc_annotateLocations;
+_locations = [_locations, _buildings] call DynOps_fnc_annotateLocations;
 _locations = _locations select { (_x get "class") >= _minClass };
 
 private _markers = _locations apply {
