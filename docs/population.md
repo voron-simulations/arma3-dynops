@@ -165,9 +165,25 @@ Mission-maker setup (budgets, seed, owner markers, in-game cost checks) is in
 
 | Function | Role |
 |---|---|
-| `fnc_assignOwners` (`addons/locations/`) | Sets the `owner` side of every location: `dynops_locations_defaultOwner` first, then `dynops_owner_<SIDE>` editor markers override. Mirrored on the `Location` object as `dynops_locations_Owner`. |
+| `fnc_assignOwners` (`addons/locations/`) | Sets the `owner` side of every location, see [`docs/locations.md`](locations.md#ownership). Mirrored on the `Location` object as `dynops_locations_Owner`. |
 | `fnc_locationWeight` | The weight sent with `population:addLocations`: class base weight (Farm 1, Hamlet 2, Village 4, Town 8, City 16), x3 if `isMilitary`, x2 if `isAirport`. |
 | `fnc_groupCost` | A CfgGroups group's cost: the sum of its members' `CfgDynOpsCosts` entries by `BIS_fnc_objectType` category, falling back to the `default` entry. |
 | `fnc_initPopulation` (`addons/population/`) | Orchestrator, server-only: groups `dynops_population_budgets` by the faction's side and calls `fnc_populateSide` for each side that owns locations. Publishes `GVAR(Groups)`. |
 | `fnc_populateSide` | One side's run: builds the side-wide catalogue (each group tagged with its faction index and cost), drives the `population:*` protocol once, pages the assignments back and spawns each via `fnc_populateLocation`. |
-| `fnc_populateLocation` | Spawns each group assigned to one location with `BIS_fnc_spawnGroup`: garrisons it in building positions while the location has 4 or more still free, else gives it a cycling patrol inside the location. Free positions are tracked per location (`garrisonSlots` on the location HashMap) and shared by every group assigned there. |
+| `fnc_populateLocation` | Spawns each group assigned to one location with `BIS_fnc_spawnGroup`: garrisons it in building positions while the location has 4 or more still free, else gives it a cycling patrol inside the location. Free positions are tracked per location (`garrisonSlots` on the location HashMap) and shared by every group assigned there. Names the group's waypoints and opts it in to Dynamic Simulation. |
+| `fnc_releaseOrderedGroups` | Runs every 5 seconds after population: finds groups that have a waypoint DynOps did not place and passes them to `fnc_releaseGroup`. |
+| `fnc_releaseGroup` | Hands a group over for good, see [below](#frozen-and-released-groups). |
+| `fnc_initDynamicSimulation` (`addons/dynsim/`) | Switches Arma's Dynamic Simulation on and sets the distance within which groups wake up. |
+
+## Frozen and released groups
+
+Populated groups are frozen by Arma's Dynamic Simulation while no player or
+enemy is near them. They still exist, and can be listed and given orders.
+
+A populated group belongs to DynOps until it has a waypoint that DynOps did not
+place. Within 5 seconds of that, whoever placed it, the group can move again, is
+no longer frozen at a distance, has lost the waypoints DynOps gave it, and
+carries `dynops_population_Released = true`. Code in DynOps that gives tasks to
+populated groups must leave such a group alone. A group is never taken back.
+The reasoning and the limits are in
+[`adr/0003`](../adr/0003-ownership-rules-and-releasable-groups.md).

@@ -11,10 +11,16 @@ Set these in `init.sqf` or `initServer.sqf`. Population starts once the
 mission clock is running, after those scripts have been launched.
 
 ```sqf
-dynops_locations_defaultOwner = "EAST";   // WEST, EAST, GUER or "none"; owner of every location by default
-dynops_population_budgets = [["BLU_F", 900], ["BLU_CTRG_F", 100], ["OPF_F", 500]];   // [faction class, points]
+dynops_locations_defaultOwner = "GUER";   // WEST, EAST, GUER or "none"; owner of every location by default ("EAST" if unset)
+dynops_locations_ownerRules = [[["Town", "City", "military", "airport"], "EAST"]];   // optional; exceptions by kind of location
+dynops_population_budgets = [["BLU_F", 900], ["BLU_CTRG_F", 100], ["OPF_F", 500], ["IND_G_F", 200]];   // [faction class, points]
 dynops_population_seed = 1;               // optional; same seed, same layout
+dynops_dynsim_groupDistance = 1000;       // optional; groups farther than this from players and enemies are frozen
 ```
+
+Kinds of location are `Farm`, `Hamlet`, `Village`, `Town`, `City`, `military` and
+`airport`; if several rules apply to a location, the last one wins. A complete
+example is the [`DynOps_Tanoa` mission](../../missions/DynOps_Tanoa.Tanoa/initServer.sqf).
 
 Override ownership for an area with an editor marker (rectangle or ellipse,
 set its alpha to 0 to hide it) named `dynops_owner_<SIDE>` plus any suffix,
@@ -37,7 +43,10 @@ your own addon for unit categories a mod introduces, anything unlisted costs
 `default`.
 
 Spawned groups are listed in `DynOps_population_Groups` and carry the
-variables `dynops_population_Location` and `dynops_population_Faction`.
+variables `dynops_population_Location` and `dynops_population_Faction`. To
+command one, give it a waypoint from Zeus, a script or another mod: DynOps
+notices within 5 seconds and
+[lets go of the group](../../docs/population.md#frozen-and-released-groups).
 
 ## Verifying in-game
 

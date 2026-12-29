@@ -8,5 +8,6 @@ Mission generation framework for ArmA 3. Aims to provide a set of scripts/module
 
 - **Location detection** - settlement detection from building positions, exposed to SQF as data and as `Location` objects. See [`docs/locations.md`](docs/locations.md).
 - **Population** - budget-driven allocation of AI groups over faction-owned locations, computed in the extension and spawned from SQF. See [`docs/population.md`](docs/population.md).
+- **Mission template** - `DynOps_Tanoa`, a coop mission for up to 8 CTRG players in which CSAT holds Tanoa's towns, airfields and bases and Syndikat the countryside. The release archive has it packed under `mpmissions`; copy or link the PBO into the server's own `mpmissions` folder. Players need Apex, but not this mod.
 
 Design decisions are recorded in [`adr/`](adr/).

@@ -272,6 +272,11 @@ jobs:
         chmod +x "$RUNNER_TEMP/hemtt/hemtt"
         echo "$RUNNER_TEMP/hemtt" >> "$GITHUB_PATH"
 
+    - name: Pack missions
+      run: |
+        python3 -m unittest discover -s scripts
+        python3 scripts/pack_missions.py
+
     - name: Run HEMTT build
       run: hemtt release
 

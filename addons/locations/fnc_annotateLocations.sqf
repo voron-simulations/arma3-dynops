@@ -34,6 +34,13 @@ private _isMilitaryText = {
 	_found
 };
 
+// [position, radius] of every named military site on the map. The class name is
+// checked as well as the text because the text is the localised display name:
+// Tanoa's MilitaryBase01 is shown as "training base".
+private _militarySites = nearestLocations [[worldSize / 2, worldSize / 2], ["Airport", "NameLocal"], worldSize];
+_militarySites = _militarySites select { ([text _x] call _isMilitaryText) || { [className _x] call _isMilitaryText } };
+_militarySites = _militarySites apply { [locationPosition _x, selectMax (size _x)] };
+
 {
 	private _location = _x;
 	private _pos = _location get "pos";
@@ -59,19 +66,23 @@ private _isMilitaryText = {
 		_location set ["type", _type];
 	};
 
-	// Airport: does any known airport zone fall inside this detection?
-	_location set ["isAirport", (_airports findIf { (_x # 0) inArea _area }) != -1];
+	// An airfield or base is mostly open ground, so its centre rarely lies
+	// among the buildings of a detection (on Tanoa none does). Growing the box
+	// by the site's own radius asks whether the two areas touch instead.
+	private _touches = {
+		params ["_sitePos", "_siteRadius"];
+		_sitePos inArea [_pos, _a + _siteRadius, _b + _siteRadius, _dir, true]
+	};
 
-	// Military: LocationBase_F objects, or nearby Airport/NameLocal
-	// locations whose text mentions a military keyword, inside this
-	// detection's OBB.
+	// Airport: does this detection touch any known airport zone?
+	_location set ["isAirport", (_airports findIf { [_x # 0, (_x # 1 # 0) / 2] call _touches }) != -1];
+
+	// Military: LocationBase_F objects inside this detection's OBB, or an
+	// Airport/NameLocal location touching it that mentions a military keyword.
 	private _militaryBases = _pos nearObjects ["LocationBase_F", _searchRadius];
 	_militaryBases = _militaryBases select { (getPos _x) inArea _area };
-	private _militaryNamed = nearestLocations [_pos, ["Airport", "NameLocal"], _searchRadius];
-	_militaryNamed = _militaryNamed select {
-		((locationPosition _x) inArea _area) && ([text _x] call _isMilitaryText)
-	};
-	_location set ["isMilitary", (_militaryBases isNotEqualTo []) || (_militaryNamed isNotEqualTo [])];
+	private _isNearMilitarySite = (_militarySites findIf { _x call _touches }) != -1;
+	_location set ["isMilitary", (_militaryBases isNotEqualTo []) || _isNearMilitarySite];
 
 	// Hospital
 	private _hospitals = nearestTerrainObjects [_pos, ["HOSPITAL"], _searchRadius, false, true];

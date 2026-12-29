@@ -20,6 +20,10 @@
 		dynops_population_Location - the location HashMap it was spawned for
 		dynops_population_Faction - the faction class it belongs to
 
+	The group is opted in to Dynamic Simulation, and stays under this addon's
+	control until something else gives it a waypoint, see
+	DynOps_fnc_releaseOrderedGroups.
+
 	Params:
 		0: HashMap - the target location, as in DynOps_locations_Locations
 		1: CONFIG - the CfgGroups group to spawn
@@ -120,8 +124,16 @@ if (count _slots >= 4) then {
 	_cycle setWaypointType "CYCLE";
 };
 
+// All of them, including the HOLD that the LAMBS garrison adds and the implicit
+// start waypoint at index 0, so that what is left unnamed is someone else's.
+{ _x setWaypointName OWN_WAYPOINT_NAME; } forEach waypoints _group;
+// If the engine keeps no name for the start waypoint, checking it would release
+// every group at once, so the check then begins after it.
+_group setVariable [QGVAR(FirstCheckedWaypoint), parseNumber (waypointName [_group, 0] != OWN_WAYPOINT_NAME)];
+
 _group setVariable [QGVAR(Location), _location];
 _group setVariable [QGVAR(Faction), _faction];
 _group deleteGroupWhenEmpty true;
+_group enableDynamicSimulation true;
 
 _group;
